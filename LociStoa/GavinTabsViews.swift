@@ -1802,64 +1802,104 @@ struct GavinMapTabView: View {
             
             // Building Details Card below Map
             if let curB = store.selectedMapBuilding {
+                let matchedMTUBuilding = MTUCampusData.buildings.first {
+                    $0.id == curB.id || ($0.id == "library" && curB.id == "lib") || ($0.id == "chemsci" && curB.id == "chem")
+                }
+                let availableFloors = matchedMTUBuilding?.floors.map(\.levelCode) ?? ["1F", "2F", "3F"]
+                let currentFloorObj = matchedMTUBuilding?.floors.first { $0.levelCode == store.floor } ?? matchedMTUBuilding?.floors.first
+                
                 VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            if let bNum = matchedMTUBuilding?.buildingNumber {
+                                Text("Bldg #\(bNum)")
+                                    .font(LociFont.sans(11.5, weight: .bold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(theme.tint)
+                                    .foregroundColor(theme.ink)
+                                    .clipShape(Capsule())
+                            }
+                            Text(curB.layer)
+                                .font(LociFont.sans(12.5, weight: .bold))
+                                .foregroundColor(theme.sub)
+                        }
                         Text(curB.name)
                             .font(LociFont.display(20, weight: .bold))
                             .foregroundColor(theme.ink)
-                        Text(curB.layer)
-                            .font(LociFont.sans(13.5, weight: .semibold))
-                            .foregroundColor(theme.sub)
                         Text(curB.inside)
-                            .font(LociFont.sans(14))
+                            .font(LociFont.sans(13.5))
                             .foregroundColor(theme.ink)
-                    }
-                    
-                    // Floor Selector Buttons (1F, 2F, 3F)
-                    HStack(spacing: 8) {
-                        ForEach(["1F", "2F", "3F"], id: \.self) { f in
-                            let on = (store.floor == f)
-                            Button(action: {
-                                withAnimation(.easeInOut(duration: 0.16)) {
-                                    store.floor = f
-                                }
-                            }) {
-                                Text(f)
-                                    .font(LociFont.sans(15, weight: .bold))
-                                    .foregroundColor(on ? .white : theme.ink)
-                                    .frame(width: 64, height: 44)
-                                    .background(on ? theme.ink : Color.white)
-                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                            .stroke(on ? theme.ink : theme.strong, lineWidth: 1.5)
-                                    )
-                            }
-                            .buttonStyle(.plain)
+                        
+                        if let m = matchedMTUBuilding {
+                            Text("N: \(m.northReference) · S: \(m.southReference)")
+                                .font(LociFont.sans(11.5, weight: .semibold))
+                                .foregroundColor(theme.sub)
+                                .padding(.top, 2)
                         }
                     }
                     
-                    // Dashed Floor Plan Box (tappable to open interactive floor plan)
+                    // Dynamic Floor Selector Buttons (All real floors of the selected building)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(availableFloors, id: \.self) { f in
+                                let on = (store.floor == f)
+                                Button(action: {
+                                    withAnimation(.easeInOut(duration: 0.16)) {
+                                        store.floor = f
+                                    }
+                                }) {
+                                    Text(f)
+                                        .font(LociFont.sans(14.5, weight: .bold))
+                                        .foregroundColor(on ? .white : theme.ink)
+                                        .frame(width: 56, height: 42)
+                                        .background(on ? theme.ink : Color.white)
+                                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                .stroke(on ? theme.ink : theme.strong, lineWidth: 1.5)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    
+                    // Interactive Floor Plan Preview Box (tappable to open full interactive floor plan)
                     Button(action: {
                         store.showInteractiveIndoorSheet = true
                     }) {
-                        ZStack {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Image(systemName: "building.2.crop.circle.fill")
+                                    .foregroundColor(theme.accent)
+                                Text(currentFloorObj?.levelTitle ?? "\(curB.short) • Floor \(store.floor)")
+                                    .font(LociFont.sans(13.5, weight: .bold))
+                                    .foregroundColor(theme.ink)
+                                Spacer()
+                                Text("Open Blueprint →")
+                                    .font(LociFont.sans(12, weight: .bold))
+                                    .foregroundColor(theme.accent)
+                            }
+                            if let rooms = currentFloorObj?.rooms, !rooms.isEmpty {
+                                Text(rooms.prefix(4).map { "\($0.roomNumber) \($0.title)" }.joined(separator: " · "))
+                                    .font(LociFont.sans(12, weight: .semibold))
+                                    .foregroundColor(theme.sub)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(theme.tint.opacity(0.55))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .strokeBorder(
                                     theme.check,
                                     style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])
                                 )
-                                .frame(height: 76)
-                            
-                            VStack(spacing: 3) {
-                                Text("Floor plan image for \(store.floor) goes here")
-                                    .font(LociFont.sans(13.5, weight: .semibold))
-                                    .foregroundColor(theme.ink)
-                                Text("Tap to open interactive \(store.floor) blueprint & office routing")
-                                    .font(LociFont.sans(12, weight: .bold))
-                                    .foregroundColor(theme.accent)
-                            }
-                        }
+                        )
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(LociPressButtonStyle())
@@ -1874,10 +1914,10 @@ struct GavinMapTabView: View {
                 )
             } else {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Tap a building")
+                    Text("Tap any of the 25 campus buildings")
                         .font(LociFont.sans(15, weight: .bold))
                         .foregroundColor(theme.ink)
-                    Text("You'll see its floors and what's inside.")
+                    Text("You'll see its building number, directional street orientation, floors, and interactive indoor blueprint.")
                         .font(LociFont.sans(13.5))
                         .foregroundColor(theme.sub)
                 }
@@ -1894,7 +1934,7 @@ struct GavinMapTabView: View {
     }
 }
 
-// MARK: - Stylized Campus Vector Map Canvas (Exact SVG replication from Main.dc.html)
+// MARK: - Stylized Campus Vector Map Canvas (Enhanced with Real Landmarks, Roads & Quads)
 struct GavinCampusVectorMapCanvas: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -1902,11 +1942,12 @@ struct GavinCampusVectorMapCanvas: View {
                 // Base fill #EEF2EC
                 context.fill(Path(CGRect(x: 0, y: 0, width: 1000, height: 710)), with: .color(Color(hex: 0xEEF2EC)))
                 
-                // 5 Park Ellipses (#DDEBD6)
+                // Park & Green Quad Ellipses (#DDEBD6)
                 let ellipses: [(cx: CGFloat, cy: CGFloat, rx: CGFloat, ry: CGFloat)] = [
                     (330, 120, 150, 55),
-                    (640, 400, 90, 50),
-                    (470, 560, 170, 60),
+                    (520, 345, 130, 46), // Campus Mall Green
+                    (830, 415, 72, 42),  // Walker Lawn & Broomball Rinks
+                    (470, 560, 170, 60), // South Woods & Forestry Trails
                     (860, 660, 150, 45),
                     (110, 470, 110, 70)
                 ]
@@ -1915,8 +1956,13 @@ struct GavinCampusVectorMapCanvas: View {
                     context.fill(Path(ellipseIn: rect), with: .color(Color(hex: 0xDDEBD6)))
                 }
                 
+                // IRHC Broomball Rinks on Walker Lawn (3 Ice Rinks)
+                for idx in 0..<3 {
+                    let rinkRect = CGRect(x: 806 + CGFloat(idx) * 20, y: 405, width: 16, height: 26)
+                    context.fill(Path(roundedRect: rinkRect, cornerRadius: 4), with: .color(Color(hex: 0xCBE8F6)))
+                }
+                
                 // Keweenaw Waterway Polygon (#A9D3EA)
-                // M240 0 L280 48 L475 55 L505 80 L645 125 L675 150 L800 235 L1000 345 L1000 0 Z
                 var water = Path()
                 water.move(to: CGPoint(x: 240, y: 0))
                 water.addLine(to: CGPoint(x: 280, y: 48))
@@ -1930,8 +1976,20 @@ struct GavinCampusVectorMapCanvas: View {
                 water.closeSubpath()
                 context.fill(water, with: .color(Color(hex: 0xA9D3EA)))
                 
+                // Secondary Roads (Cliff Dr & MacInnes Dr)
+                var cliffAndMacInnes = Path()
+                cliffAndMacInnes.move(to: CGPoint(x: 415, y: 465))
+                cliffAndMacInnes.addLine(to: CGPoint(x: 485, y: 690))
+                cliffAndMacInnes.move(to: CGPoint(x: 600, y: 488))
+                cliffAndMacInnes.addLine(to: CGPoint(x: 730, y: 590))
+                cliffAndMacInnes.addLine(to: CGPoint(x: 960, y: 645))
+                context.stroke(
+                    cliffAndMacInnes,
+                    with: .color(Color.white.opacity(0.85)),
+                    style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round)
+                )
+                
                 // US-41 Road Path
-                // M0 150 L150 280 Q205 340 260 395 Q330 452 415 465 L600 488 L725 510 L1000 570
                 var road = Path()
                 road.move(to: CGPoint(x: 0, y: 150))
                 road.addLine(to: CGPoint(x: 150, y: 280))
@@ -1962,12 +2020,29 @@ struct GavinCampusVectorMapCanvas: View {
                 context.fill(northArrow, with: .color(Color(hex: 0x4B5560)))
             }
             
-            // Map Labels
-            Text("KEWEENAW WATERWAY")
-                .font(LociFont.sans(14, weight: .bold))
-                .tracking(1.5)
+            // Map Labels & Public Landmarks
+            Text("KEWEENAW WATERWAY · PORTAGE LAKE")
+                .font(LociFont.sans(13, weight: .bold))
+                .tracking(1.4)
                 .foregroundColor(Color(hex: 0x22607F))
-                .position(x: 795, y: 75)
+                .position(x: 770, y: 75)
+            
+            Text("PRINCE'S POINT WATERFRONT")
+                .font(LociFont.sans(9.5, weight: .bold))
+                .tracking(0.8)
+                .foregroundColor(Color(hex: 0x22607F))
+                .position(x: 885, y: 268)
+            
+            Text("CAMPUS MALL · HUSKY STATUE PLAZA")
+                .font(LociFont.sans(9.5, weight: .bold))
+                .tracking(0.6)
+                .foregroundColor(Color(hex: 0x2E6B3F))
+                .position(x: 540, y: 344)
+            
+            Text("BROOMBALL RINKS")
+                .font(LociFont.sans(8.5, weight: .bold))
+                .foregroundColor(Color(hex: 0x1F4E79))
+                .position(x: 834, y: 418)
             
             Text("US-41 · TOWNSEND DR")
                 .font(LociFont.sans(11, weight: .bold))
@@ -1980,6 +2055,23 @@ struct GavinCampusVectorMapCanvas: View {
                 .foregroundColor(Color(hex: 0x4B5560))
                 .rotationEffect(.degrees(41))
                 .position(x: 105, y: 256)
+            
+            Text("MACINNES DR")
+                .font(LociFont.sans(9.5, weight: .bold))
+                .foregroundColor(Color(hex: 0x4B5560))
+                .rotationEffect(.degrees(72))
+                .position(x: 454, y: 575)
+            
+            Text("CLIFF DR")
+                .font(LociFont.sans(9.5, weight: .bold))
+                .foregroundColor(Color(hex: 0x4B5560))
+                .rotationEffect(.degrees(15))
+                .position(x: 840, y: 615)
+            
+            Text("KEARLY STADIUM")
+                .font(LociFont.sans(9.5, weight: .bold))
+                .foregroundColor(Color(hex: 0x2E6B3F))
+                .position(x: 825, y: 675)
             
             Text("N")
                 .font(LociFont.sans(12, weight: .bold))

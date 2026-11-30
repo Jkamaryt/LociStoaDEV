@@ -100,6 +100,24 @@ data class OfficeSearchMatch(
     val room: MTUFloorRoom
 )
 
+data class AndroidCampusZonePreset(
+    val id: String,
+    val title: String,
+    val centerLat: Double,
+    val centerLon: Double,
+    val targetZoom: Float
+)
+
+private val androidCampusZones = listOf(
+    AndroidCampusZonePreset("core", "Core Mall", 47.11855, -88.54710, 1.75f),
+    AndroidCampusZonePreset("eng", "North Eng Row", 47.11945, -88.54710, 1.85f),
+    AndroidCampusZonePreset("west", "West Admin & MUB", 47.11985, -88.55060, 1.85f),
+    AndroidCampusZonePreset("east", "East Arts & Dorms", 47.11685, -88.54220, 1.70f),
+    AndroidCampusZonePreset("waterfront", "GLRC Waterfront", 47.12085, -88.54580, 1.85f),
+    AndroidCampusZonePreset("south", "South SDC & Forestry", 47.11350, -88.54680, 1.55f),
+    AndroidCampusZonePreset("all", "Full Campus", 47.11740, -88.54700, 1.05f)
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapScreen(
@@ -124,6 +142,8 @@ fun MapScreen(
     var winterSkywalkMode by remember { mutableStateOf(false) }
     var showActiveWalkingRoute by remember { mutableStateOf(true) }
     var showReferenceLandmarks by remember { mutableStateOf(true) }
+    var satelliteAtmosphericMode by remember { mutableStateOf(true) }
+    var selectedZoneId by remember { mutableStateOf("core") }
 
     var showingIndoorMap by remember(initialMatch) {
         mutableStateOf(initialMatch != null)
@@ -138,10 +158,10 @@ fun MapScreen(
         mutableStateOf(initialMatch?.room)
     }
 
-    // Pan & Zoom state for the Campus Map
-    var mapZoom by remember { mutableFloatStateOf(1.0f) }
+    // Pan & Zoom state for the Campus Map (default centered on Core Academic Mall at 1.65x zoom)
+    var mapZoom by remember { mutableFloatStateOf(1.65f) }
     var mapPanX by remember { mutableFloatStateOf(0f) }
-    var mapPanY by remember { mutableFloatStateOf(0f) }
+    var mapPanY by remember { mutableFloatStateOf(40f) }
 
     LaunchedEffect(Unit) {
         ContactRepository.fetchContacts().onSuccess { fetched ->
@@ -405,7 +425,7 @@ fun MapScreen(
                         }
                     }
 
-                    // 2. Horizontal Category Filter Pills
+                    // 2. Horizontal Category Filter Pills + Campus Zone Quick-Jump Strip
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -439,6 +459,51 @@ fun MapScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = if (isSelected) Color.White else category.tintColor,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // 2B. Campus Zone Quick-Jump Strip (Instant Neighborhood Focus & Spacing)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Zones:",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.DarkGray
+                        )
+                        androidCampusZones.forEach { zone ->
+                            val isZoneSelected = (selectedZoneId == zone.id)
+                            Surface(
+                                onClick = {
+                                    selectedZoneId = zone.id
+                                    mapZoom = zone.targetZoom
+                                    val normX = ((zone.centerLon - (-88.5568)) / ((-88.5380) - (-88.5568))).toFloat()
+                                    val normY = (1.0 - (zone.centerLat - 47.1105) / (47.1220 - 47.1105)).toFloat()
+                                    mapPanX = (0.5f - (0.08f + normX * 0.84f)) * 750f * zone.targetZoom
+                                    mapPanY = (0.5f - (0.10f + normY * 0.80f)) * 450f * zone.targetZoom
+                                },
+                                shape = CircleShape,
+                                color = if (isZoneSelected) lociAccent else Color.White.copy(alpha = 0.90f),
+                                modifier = Modifier.border(
+                                    width = 1.dp,
+                                    color = if (isZoneSelected) lociAccent else Color.LightGray,
+                                    shape = CircleShape
+                                )
+                            ) {
+                                Text(
+                                    text = zone.title,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isZoneSelected) Color.White else Color(0xFF1A1A2E),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
                         }
@@ -555,7 +620,7 @@ fun MapScreen(
                             .padding(horizontal = 16.dp)
                             .shadow(4.dp, RoundedCornerShape(20.dp))
                             .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFFEAF2E8))
+                            .background(if (satelliteAtmosphericMode) Color(0xFF17281F) else Color(0xFFEAF2E8))
                             .border(
                                 width = if (winterSkywalkMode) 2.5.dp else 1.dp,
                                 color = if (winterSkywalkMode) lociAccent.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.7f),
@@ -563,22 +628,20 @@ fun MapScreen(
                             )
                             .pointerInput(Unit) {
                                 detectTransformGestures { _, pan, zoom, _ ->
-                                    mapZoom = (mapZoom * zoom).coerceIn(0.75f, 2.8f)
-                                    mapPanX = (mapPanX + pan.x).coerceIn(-450f, 450f)
-                                    mapPanY = (mapPanY + pan.y).coerceIn(-350f, 350f)
+                                    mapZoom = (mapZoom * zoom).coerceIn(0.85f, 3.4f)
+                                    mapPanX = (mapPanX + pan.x).coerceIn(-650f, 650f)
+                                    mapPanY = (mapPanY + pan.y).coerceIn(-550f, 550f)
                                 }
                             }
                     ) {
                         val wPx = constraints.maxWidth.toFloat()
                         val hPx = constraints.maxHeight.toFloat()
-                        val wDp = maxWidth
-                        val hDp = maxHeight
 
-                        // Geographic bounding box covering MTU campus (from Lakeshore Center west to Wads east, SDC south to Portage Lake north)
-                        val minLon = -88.5565
-                        val maxLon = -88.5422
-                        val minLat = 47.1140
-                        val maxLat = 47.1218
+                        // Geographic bounding box covering all 25 MTU buildings & 17 landmarks (Lakeshore west to Prince's Point east, Gates Tennis/SDC south to Portage Lake north)
+                        val minLon = -88.5568
+                        val maxLon = -88.5380
+                        val minLat = 47.1105
+                        val maxLat = 47.1220
 
                         fun project(coord: LatLngCoord): Offset {
                             val normX = ((coord.longitude - minLon) / (maxLon - minLon)).toFloat()
@@ -594,59 +657,124 @@ fun MapScreen(
                         }
 
                         Canvas(modifier = Modifier.fillMaxSize()) {
-                            // 1. Portage Lake Waterway along North Shoreline
-                            val lakeBottomRight = project(LatLngCoord(47.1202, -88.5415))
-                            drawRect(
-                                color = Color(0xFFB5DCF4),
-                                topLeft = Offset(0f, 0f),
-                                size = Size(wPx, lakeBottomRight.y.coerceAtLeast(36f))
-                            )
+                            val waterColor = if (satelliteAtmosphericMode) Color(0xFF0E2C47) else Color(0xFFB5DCF4)
+                            val lawnColor = if (satelliteAtmosphericMode) Color(0xFF234730) else Color(0xFFD5EAD0)
+                            val highwayColor = if (satelliteAtmosphericMode) Color(0xFFE0B458) else Color(0xFFF6D992)
+                            val secondaryRoadColor = if (satelliteAtmosphericMode) Color(0xFF6B7785) else Color.White.copy(alpha = 0.9f)
+                            val footprintFill = if (satelliteAtmosphericMode) Color(0xFF394656).copy(alpha = 0.85f) else Color(0xFFCFD8DC).copy(alpha = 0.85f)
 
-                            // 2. Campus Quad Greenspace
-                            val quadTL = project(LatLngCoord(47.1196, -88.5502))
-                            val quadBR = project(LatLngCoord(47.1180, -88.5442))
+                            // 1. Curved Portage Lake Waterway along North & East Shoreline (GLRC to Prince's Point)
+                            val waterPath = Path().apply {
+                                val s1 = project(LatLngCoord(47.1218, -88.5568))
+                                val s2 = project(LatLngCoord(47.1213, -88.5495))
+                                val s3 = project(LatLngCoord(47.1208, -88.5450))
+                                val s4 = project(LatLngCoord(47.1195, -88.5380))
+                                moveTo(0f, 0f)
+                                lineTo(wPx, 0f)
+                                lineTo(wPx, s4.y)
+                                lineTo(s3.x, s3.y)
+                                lineTo(s2.x, s2.y)
+                                lineTo(s1.x, s1.y)
+                                lineTo(0f, s1.y)
+                                close()
+                            }
+                            drawPath(path = waterPath, color = waterColor)
+
+                            // 2. Campus Mall Greenspace + Walker Lawn Broomball Rinks + Kearly Stadium
+                            val mallTL = project(LatLngCoord(47.1194, -88.5495))
+                            val mallBR = project(LatLngCoord(47.1177, -88.5450))
                             drawRoundRect(
-                                color = Color(0xFFD5EAD0),
-                                topLeft = quadTL,
+                                color = lawnColor,
+                                topLeft = mallTL,
                                 size = Size(
-                                    (quadBR.x - quadTL.x).coerceAtLeast(40f),
-                                    (quadBR.y - quadTL.y).coerceAtLeast(40f)
+                                    (mallBR.x - mallTL.x).coerceAtLeast(36f),
+                                    (mallBR.y - mallTL.y).coerceAtLeast(28f)
                                 ),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f)
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(20f, 20f)
                             )
 
-                            // 3. U.S. Highway 41 & Townsend Drive Loop Roads
-                            val roadPath = Path().apply {
-                                val p1 = project(LatLngCoord(47.1212, -88.5565))
-                                val p2 = project(LatLngCoord(47.1199, -88.5495))
-                                val p3 = project(LatLngCoord(47.1194, -88.5450))
-                                val p4 = project(LatLngCoord(47.1178, -88.5425))
+                            // Walker Lawn & 3 Lighted IRHC Broomball Rinks
+                            val rinkCenter = project(LatLngCoord(47.11735, -88.54410))
+                            val rinkW = 8.dp.toPx() * (mapZoom * 0.7f).coerceIn(0.8f, 1.8f)
+                            val rinkH = 14.dp.toPx() * (mapZoom * 0.7f).coerceIn(0.8f, 1.8f)
+                            for (i in -1..1) {
+                                drawRoundRect(
+                                    color = Color(0xFFB3E5FC).copy(alpha = 0.85f),
+                                    topLeft = Offset(rinkCenter.x + i * (rinkW + 4f) - rinkW / 2f, rinkCenter.y - rinkH / 2f),
+                                    size = Size(rinkW, rinkH),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f)
+                                )
+                            }
+
+                            // Kearly Stadium Oval (East of SDC)
+                            val stadiumPt = project(LatLngCoord(47.11280, -88.54410))
+                            drawOval(
+                                color = if (satelliteAtmosphericMode) Color(0xFF2E6B3F) else Color(0xFFA5D6A7),
+                                topLeft = Offset(stadiumPt.x - 24f * mapZoom, stadiumPt.y - 15f * mapZoom),
+                                size = Size(48f * mapZoom, 30f * mapZoom)
+                            )
+
+                            // 3. U.S. Highway 41 (College Ave -> Townsend Dr) & Secondary Roads (MacInnes Dr, Cliff Dr)
+                            val macInnesPath = Path().apply {
+                                val m1 = project(LatLngCoord(47.1190, -88.5504))
+                                val m2 = project(LatLngCoord(47.1162, -88.5480))
+                                val m3 = project(LatLngCoord(47.1130, -88.5478))
+                                val m4 = project(LatLngCoord(47.1105, -88.5472))
+                                moveTo(m1.x, m1.y)
+                                lineTo(m2.x, m2.y)
+                                lineTo(m3.x, m3.y)
+                                lineTo(m4.x, m4.y)
+                            }
+                            drawPath(
+                                path = macInnesPath,
+                                color = secondaryRoadColor,
+                                style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+
+                            val cliffPath = Path().apply {
+                                val c1 = project(LatLngCoord(47.1174, -88.5448))
+                                val c2 = project(LatLngCoord(47.1158, -88.5425))
+                                val c3 = project(LatLngCoord(47.1152, -88.5392))
+                                moveTo(c1.x, c1.y)
+                                lineTo(c2.x, c2.y)
+                                lineTo(c3.x, c3.y)
+                            }
+                            drawPath(
+                                path = cliffPath,
+                                color = secondaryRoadColor,
+                                style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+
+                            val us41Path = Path().apply {
+                                val p1 = project(LatLngCoord(47.1213, -88.5565))
+                                val p2 = project(LatLngCoord(47.1202, -88.5510))
+                                val p3 = project(LatLngCoord(47.1194, -88.5470))
+                                val p4 = project(LatLngCoord(47.1180, -88.5442))
+                                val p5 = project(LatLngCoord(47.1165, -88.5410))
                                 moveTo(p1.x, p1.y)
                                 lineTo(p2.x, p2.y)
                                 lineTo(p3.x, p3.y)
                                 lineTo(p4.x, p4.y)
+                                lineTo(p5.x, p5.y)
                             }
                             drawPath(
-                                path = roadPath,
-                                color = Color(0xFFF6D992),
-                                style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                path = us41Path,
+                                color = highwayColor,
+                                style = Stroke(width = 6.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                             )
 
-                            val townsendPath = Path().apply {
-                                val t1 = project(LatLngCoord(47.1195, -88.5508))
-                                val t2 = project(LatLngCoord(47.1183, -88.5482))
-                                val t3 = project(LatLngCoord(47.1182, -88.5452))
-                                val t4 = project(LatLngCoord(47.1173, -88.5430))
-                                moveTo(t1.x, t1.y)
-                                lineTo(t2.x, t2.y)
-                                lineTo(t3.x, t3.y)
-                                lineTo(t4.x, t4.y)
+                            // 4. Proportional Architectural Building Rooftop Footprints beneath every building pin
+                            MTUCampusData.buildings.forEach { b ->
+                                val bPt = project(b.coordinate)
+                                val fw = (if (b.id == "wads" || b.id == "sdc") 26f else 17f) * (mapZoom * 0.75f).coerceIn(0.75f, 1.9f)
+                                val fh = 12f * (mapZoom * 0.75f).coerceIn(0.75f, 1.9f)
+                                drawRoundRect(
+                                    color = if (b.id == selectedBuilding.id) lociAccent.copy(alpha = 0.45f) else footprintFill,
+                                    topLeft = Offset(bPt.x - fw / 2f, bPt.y - fh / 2f),
+                                    size = Size(fw, fh),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f)
+                                )
                             }
-                            drawPath(
-                                path = townsendPath,
-                                color = Color.White.copy(alpha = 0.9f),
-                                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                            )
 
                             // A. Heated Skywalk Network Polylines
                             if (winterSkywalkMode) {
@@ -654,7 +782,7 @@ fun MapScreen(
                                     val fromPt = project(seg.fromCoord)
                                     val toPt = project(seg.toCoord)
                                     drawLine(
-                                        color = Color(0xFF00BCD4),
+                                        color = Color(0xFF00E5FF),
                                         start = fromPt,
                                         end = toPt,
                                         strokeWidth = 4.5.dp.toPx(),
@@ -678,7 +806,7 @@ fun MapScreen(
                                     }
                                     drawPath(
                                         path = routePath,
-                                        color = lociAccent.copy(alpha = 0.28f),
+                                        color = lociAccent.copy(alpha = 0.32f),
                                         style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                                     )
                                     drawPath(
@@ -699,21 +827,21 @@ fun MapScreen(
                         if (showReferenceLandmarks) {
                             MTUCampusData.campusLandmarks.forEach { landmark ->
                                 val pt = project(landmark.coordinate)
-                                val xDp = with(androidx.compose.ui.platform.LocalDensity.current) { pt.x.toDp() } - 48.dp
+                                val xDp = with(androidx.compose.ui.platform.LocalDensity.current) { pt.x.toDp() } - 42.dp
                                 val yDp = with(androidx.compose.ui.platform.LocalDensity.current) { pt.y.toDp() } - 10.dp
                                 Surface(
                                     shape = CircleShape,
-                                    color = Color.White.copy(alpha = 0.90f),
+                                    color = if (satelliteAtmosphericMode) Color(0xFF1E293B).copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f),
                                     modifier = Modifier
                                         .offset(x = xDp, y = yDp)
-                                        .border(1.dp, Color(0xFFFF9800).copy(alpha = 0.5f), CircleShape)
+                                        .border(1.dp, Color(0xFFFFB300).copy(alpha = 0.65f), CircleShape)
                                 ) {
                                     Text(
-                                        text = "★ ${landmark.name}",
-                                        fontSize = 8.sp,
+                                        text = if (mapZoom >= 1.45f) "★ ${landmark.name}" else "★",
+                                        fontSize = 7.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFE65100),
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        color = if (satelliteAtmosphericMode) Color(0xFFFFD54F) else Color(0xFFE65100),
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -751,15 +879,17 @@ fun MapScreen(
                             }
                         }
 
-                        // D. Differentiated Campus Building Pins with Building # and Category Color
+                        // D. Differentiated Campus Building Pins with Adaptive Zoom Decluttering
                         filteredBuildings.forEach { building ->
                             val isSelected = (selectedBuilding.id == building.id)
+                            val showFullLabel = isSelected || mapZoom >= 1.38f || searchText.isNotEmpty()
                             val catColor = building.category.tintColor
                             val pt = project(building.coordinate)
-                            val xDp = with(androidx.compose.ui.platform.LocalDensity.current) { pt.x.toDp() } - 48.dp
-                            val yDp = with(androidx.compose.ui.platform.LocalDensity.current) { pt.y.toDp() } - 14.dp
+                            val xOffset = if (showFullLabel) 46.dp else 16.dp
+                            val xDp = with(androidx.compose.ui.platform.LocalDensity.current) { pt.x.toDp() } - xOffset
+                            val yDp = with(androidx.compose.ui.platform.LocalDensity.current) { pt.y.toDp() } - 13.dp
                             val scale by animateFloatAsState(
-                                targetValue = if (isSelected) 1.08f else 1.0f,
+                                targetValue = if (isSelected) 1.10f else 1.0f,
                                 animationSpec = spring(stiffness = Spring.StiffnessMedium),
                                 label = "PinScale"
                             )
@@ -774,14 +904,14 @@ fun MapScreen(
                                     .scale(scale)
                                     .border(
                                         width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) Color.White else catColor.copy(alpha = 0.6f),
+                                        color = if (isSelected) Color.White else catColor.copy(alpha = 0.65f),
                                         shape = CircleShape
                                     )
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = if (showFullLabel) 7.dp else 5.dp, vertical = 3.5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(3.5.dp)
                                 ) {
                                     Surface(
                                         shape = CircleShape,
@@ -795,26 +925,28 @@ fun MapScreen(
                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                         )
                                     }
-                                    Text(
-                                        text = building.shortName,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) Color.White else Color(0xFF1A1A2E),
-                                        maxLines = 1
-                                    )
+                                    if (showFullLabel) {
+                                        Text(
+                                            text = building.shortName,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) Color.White else Color(0xFF1A1A2E),
+                                            maxLines = 1
+                                        )
+                                    }
                                     if (building.hasSkywalkAccess && winterSkywalkMode) {
                                         Icon(
                                             imageVector = Icons.Default.AcUnit,
                                             contentDescription = null,
                                             tint = if (isSelected) Color.White else Color(0xFF00BCD4),
-                                            modifier = Modifier.size(10.dp)
+                                            modifier = Modifier.size(9.5.dp)
                                         )
                                     }
                                 }
                             }
                         }
 
-                        // Top Floating Map Controls (Reference Landmarks Toggle + Shuttle Pill)
+                        // Top Floating Map Controls (Landmarks Toggle + Satellite/Topo Mode Toggle + Shuttle Pill)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -823,29 +955,57 @@ fun MapScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                onClick = { showReferenceLandmarks = !showReferenceLandmarks },
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.94f),
-                                shadowElevation = 3.dp
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Surface(
+                                    onClick = { showReferenceLandmarks = !showReferenceLandmarks },
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.94f),
+                                    shadowElevation = 3.dp
                                 ) {
-                                    Icon(
-                                        imageVector = if (showReferenceLandmarks) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                        contentDescription = null,
-                                        tint = lociAccent,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = if (showReferenceLandmarks) "Landmarks On" else "Landmarks Off",
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = lociAccent
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (showReferenceLandmarks) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                            contentDescription = null,
+                                            tint = lociAccent,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = if (showReferenceLandmarks) "17 Landmarks" else "Landmarks Off",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = lociAccent
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = { satelliteAtmosphericMode = !satelliteAtmosphericMode },
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.94f),
+                                    shadowElevation = 3.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Explore,
+                                            contentDescription = null,
+                                            tint = lociAccent,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = if (satelliteAtmosphericMode) "Satellite Hybrid" else "Daylight Topo",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = lociAccent
+                                        )
+                                    }
                                 }
                             }
 
@@ -855,13 +1015,13 @@ fun MapScreen(
                                 shadowElevation = 3.dp
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = "Husky Shuttle • 2m 🚌",
-                                        fontSize = 10.5.sp,
+                                        text = "Shuttle • 2m 🚌",
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF1A1A2E)
                                     )
@@ -1060,6 +1220,47 @@ fun MapScreen(
                                             fontSize = 11.sp,
                                             color = Color.DarkGray
                                         )
+                                    }
+                                }
+                            }
+
+                            // 4-Direction Atmospheric Campus Neighbor Strip
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    "N ↑" to selectedBuilding.northReference,
+                                    "S ↓" to selectedBuilding.southReference,
+                                    "W ←" to selectedBuilding.westReference,
+                                    "E →" to selectedBuilding.eastReference
+                                ).forEach { (dir, label) ->
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = lociBackground.copy(alpha = 0.5f),
+                                        modifier = Modifier.border(1.dp, Color.LightGray.copy(alpha = 0.6f), CircleShape)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = dir,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = lociAccent
+                                            )
+                                            Text(
+                                                text = label,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFF1A1A2E),
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
                             }

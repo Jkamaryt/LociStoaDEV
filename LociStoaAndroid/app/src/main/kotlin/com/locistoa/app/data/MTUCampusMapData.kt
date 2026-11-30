@@ -312,69 +312,125 @@ data class MTUBuilding(
 
     val northReference: String
         get() = when (id) {
-            "rekhi" -> "U.S. 41 & Portage Lake Overlook"
-            "admin" -> "U.S. 41 & Lakeshore Center (#100)"
-            "library" -> "Husky Statue Plaza & U.S. 41"
-            "eerc" -> "U.S. 41 & GLRC Overpass"
-            "mub" -> "U.S. 41 & College Ave"
-            "glrc" -> "Portage Lake Waterway & Dock"
-            "aob" -> "College Ave & West Campus"
-            "wads" -> "Townsend Drive & East Campus"
-            "mcallister" -> "Townsend Drive & Lot 27"
-            "sdc" -> "MacInnes Drive & Upper Campus"
-            "widmaier" -> "Townsend Drive & Admin Building"
-            "lakeshore" -> "Portage Lake Waterfront Dock"
+            "rekhi" -> "Campus Mall, EERC (#7) & Library (#17)"
+            "admin" -> "Academic Office Bldg (#5) & College Ave"
+            "library" -> "EERC (#7), H-STEM (#114) & Chem Sci (#19)"
+            "eerc" -> "Dow Building (#8) & US-41 Overpass to GLRC"
+            "mub" -> "ME-EM Tower (#20), Chem Sci (#19) & US-41"
+            "glrc" -> "Portage Lake Waterway & R/V Agassiz Dock"
+            "aob" -> "Portage Lake Overlook & West College Ave"
+            "wads" -> "US-41 / Townsend Dr & Walker Lawn (#11)"
+            "mcallister" -> "Administration Bldg (#1) & College Ave"
+            "sdc" -> "MacInnes Drive, Lot 24 & Forestry (#18)"
+            "hillside" -> "Fisher Hall (#15) & US-41 / Townsend Dr"
+            "meese" -> "US-41 / College Ave & Portage Waterway"
+            "lakeshore" -> "Portage Lake Waterfront Dock & Bridge View"
+            "fisher" -> "Dillman Hall (#14), M&M (#12) & Campus Mall"
+            "dillman" -> "Dow Building (#8) & US-41 North Walk"
+            "meem" -> "ROTC (#6) & US-41 Overlook"
+            "dow" -> "US-41 Pedestrian Overpass & GLRC (#102)"
+            "chemsci" -> "US-41 Corridor & Portage Overlook"
+            "hstem" -> "Chemical Sciences (#19) North Wing"
+            "mm" -> "US-41 East Corridor & Portage Waterway"
+            "walker" -> "Douglass Houghton Hall (#31) & Broomball Rinks"
+            "rozsa" -> "Walker Lawn & East US-41 Entrance"
+            "dhh" -> "US-41 & Portage Lake Shoreline"
+            "noblet" -> "Hillside Place (#38) & Townsend Drive"
+            "mcnair" -> "Wadsworth Hall (#32) & Cliff Drive"
+            "wellness" -> "Academic Office Bldg (#5) & ROTC (#6)"
             else -> "Portage Lake / North Campus"
         }
 
     val southReference: String
         get() = when (id) {
-            "rekhi" -> "Townsend Drive & Fisher Hall (#20)"
-            "admin" -> "Townsend Drive & Central Plaza"
-            "library" -> "Townsend Drive & Dow Building (#8)"
-            "eerc" -> "Townsend Drive & ME-EM Building (#112)"
-            "mub" -> "Townsend Drive Shuttle Hub"
-            "glrc" -> "U.S. 41 Pedestrian Overpass to Library"
-            "aob" -> "Townsend Drive West Sidewalk"
-            "wads" -> "McNair Residence Hall & Hillside"
-            "mcallister" -> "MacInnes Drive & Widmaier House"
-            "sdc" -> "Gates Tennis Center & Ski Trails"
-            "widmaier" -> "MacInnes Drive & SDC Arena (#24)"
-            "lakeshore" -> "U.S. 41 & West Houghton"
+            "rekhi" -> "Townsend Drive & Hillside Place (#38)"
+            "admin" -> "McAllister Welcome Center (#97) & Townsend Dr"
+            "library" -> "Townsend Drive & Rekhi Hall Plaza"
+            "eerc" -> "Rekhi Hall (#28) & Fisher Hall (#15)"
+            "mub" -> "Campus Mall West Plaza & Townsend Dr"
+            "glrc" -> "US-41 Pedestrian Overpass to Dow (#8)"
+            "aob" -> "Administration Bldg (#1) & Hamawand Wellness (#3)"
+            "wads" -> "Cliff Drive & West/East McNair Halls (#40)"
+            "mcallister" -> "7th Street & South Campus Entry"
+            "sdc" -> "Kearly Stadium, Sherman Field & Gates Tennis"
+            "hillside" -> "Noblet Forestry (#18) & MacInnes Drive"
+            "meese" -> "Administration Bldg (#1) & West 7th St"
+            "lakeshore" -> "Shelden Ave & Downtown Houghton"
+            "fisher" -> "Townsend Drive & Alumni Way"
+            "dillman" -> "Fisher Hall (#15) & Campus Mall"
+            "meem" -> "Memorial Union Building (#34)"
+            "dow" -> "EERC (#7) & Dillman Hall (#14)"
+            "chemsci" -> "H-STEM Complex (#114) & Library Mall"
+            "hstem" -> "Van Pelt and Opie Library (#17)"
+            "mm" -> "DHH (#31) & Walker Lawn Broomball Rinks"
+            "walker" -> "Townsend Drive & Wadsworth Hall (#32)"
+            "rozsa" -> "East Hall & Cliff Drive"
+            "dhh" -> "Walker Lawn Broomball Rinks & Walker (#11)"
+            "noblet" -> "Student Development Complex (#24) & Ski Trails"
+            "mcnair" -> "South Woods & Upper Cliff Drive"
+            "wellness" -> "McAllister Welcome Center (#97)"
             else -> "Townsend Drive Main Corridor"
         }
 
     val westReference: String
         get() = when (id) {
-            "rekhi" -> "Van Pelt Library (#17 • Tunnel)"
-            "admin" -> "MUB (#34) & AOB (#5)"
-            "library" -> "MUB (#34 • Skywalk Bridge)"
-            "eerc" -> "Rekhi Hall (#28 • Indoor Connector)"
-            "mub" -> "Administration Building (#1)"
-            "glrc" -> "Lakeshore Center (#100)"
-            "aob" -> "ROTC Building & West Entry"
-            "wads" -> "Daniell Heights & Campus Core"
-            "mcallister" -> "Administration Building (#1)"
-            "sdc" -> "Lot 24 & MacInnes Drive"
-            "widmaier" -> "McAllister Welcome Center (#107)"
-            "lakeshore" -> "Houghton Waterfront Trail"
+            "rekhi" -> "Van Pelt and Opie Library (#17)"
+            "admin" -> "Harold Meese Center (#4) & West Entry"
+            "library" -> "Memorial Union Building (#34) & Husky Statue"
+            "eerc" -> "H-STEM Complex (#114) & Chem Sci (#19)"
+            "mub" -> "Hamawand Wellness (#3) & Admin (#1)"
+            "glrc" -> "Lakeshore Center (#100) Waterfront Trail"
+            "aob" -> "Harold Meese Center (#4)"
+            "wads" -> "Hillside Place (#38) & Fisher Hall (#15)"
+            "mcallister" -> "Administration Bldg (#1) & 7th St"
+            "sdc" -> "U. J. Noblet Forestry Building (#18)"
+            "hillside" -> "MacInnes Drive & Lot 10"
+            "meese" -> "West College Ave Gateway"
+            "lakeshore" -> "Portage Lift Bridge & Downtown Houghton"
+            "fisher" -> "Kanwal and Ann Rekhi Hall (#28 • Skywalk)"
+            "dillman" -> "Electrical Energy Resources Center (#7)"
+            "meem" -> "ROTC Building (#6) & AOB (#5)"
+            "dow" -> "Chem Sci (#19) & EERC (#7)"
+            "chemsci" -> "R. L. Smith ME-EM Building (#20)"
+            "hstem" -> "ME-EM (#20) & MUB Plaza (#34)"
+            "mm" -> "Dillman Hall (#14) & Dow (#8)"
+            "walker" -> "Fisher Hall (#15) & Alumni Way"
+            "rozsa" -> "Walker Arts & Humanities Center (#11)"
+            "dhh" -> "Minerals & Materials M&M (#12)"
+            "noblet" -> "MacInnes Drive & Lot 22"
+            "mcnair" -> "Wadsworth Hall (#32)"
+            "wellness" -> "Administration Building (#1)"
             else -> "West Campus Core"
         }
 
     val eastReference: String
         get() = when (id) {
-            "rekhi" -> "EERC (#7 • Indoor Walkway)"
-            "admin" -> "MUB (#34) & Husky Plaza"
-            "library" -> "Rekhi Hall (#28 • Tunnel)"
-            "eerc" -> "Chem Sci (#19) & Wadsworth (#37)"
-            "mub" -> "Van Pelt Library (#17 • Skywalk)"
-            "glrc" -> "U.S. Coast Guard Dock"
-            "aob" -> "Administration Building (#1)"
-            "wads" -> "East Campus Residence Loop"
-            "mcallister" -> "Van Pelt Library South Lawn"
-            "sdc" -> "Sherman Field & Ice Arena"
-            "widmaier" -> "ROTC & Academic Core"
-            "lakeshore" -> "GLRC (#102) Waterfront"
+            "rekhi" -> "Fisher Hall (#15 • Skywalk Bridge)"
+            "admin" -> "Hamawand Wellness (#3) & MUB (#34)"
+            "library" -> "Kanwal and Ann Rekhi Hall (#28)"
+            "eerc" -> "Grover C. Dillman Hall (#14)"
+            "mub" -> "Husky Statue Plaza & Van Pelt Library (#17)"
+            "glrc" -> "U.S. Coast Guard Boathouse & Prince's Point"
+            "aob" -> "ROTC (#6) & ME-EM Tower (#20)"
+            "wads" -> "McNair Halls (#40) & East Hall"
+            "mcallister" -> "Memorial Union Building (#34)"
+            "sdc" -> "John MacInnes Ice Arena & Kearly Stadium"
+            "hillside" -> "Wadsworth Hall (#32)"
+            "meese" -> "Academic Office Bldg (#5) & Admin (#1)"
+            "lakeshore" -> "Great Lakes Research Center (#102)"
+            "fisher" -> "Alumni Way, DHH (#31) & Walker Lawn"
+            "dillman" -> "Minerals & Materials M&M (#12)"
+            "meem" -> "Chemical Sciences & Engineering (#19)"
+            "dow" -> "Minerals & Materials M&M (#12)"
+            "chemsci" -> "EERC (#7) & Dow Building (#8)"
+            "hstem" -> "Electrical Energy Resources Center (#7)"
+            "mm" -> "Douglass Houghton Hall (#31)"
+            "walker" -> "Rozsa Center for the Performing Arts (#10)"
+            "rozsa" -> "East Hall & Lot 9"
+            "dhh" -> "Rozsa Center (#10)"
+            "noblet" -> "SDC (#24) & Forestry Greenhouse"
+            "mcnair" -> "Upper Cliff Drive Woods"
+            "wellness" -> "Memorial Union Building (#34)"
             else -> "East Campus Core"
         }
 
@@ -411,59 +467,155 @@ data class BuildingRoomMatch(
 )
 
 object MTUCampusData {
-    val campusCenter = LatLngCoord(latitude = 47.1189, longitude = -88.5472)
+    val campusCenter = LatLngCoord(latitude = 47.1185, longitude = -88.5468)
 
     val campusLandmarks: List<MTUCampusLandmark> = listOf(
         MTUCampusLandmark(
             id = "husky-plaza",
             name = "The Husky Statue Plaza",
-            subtitle = "Central Quad Anchor • Between Library & Rekhi",
-            coordinate = LatLngCoord(latitude = 47.1188, longitude = -88.5463)
+            subtitle = "Iconic Bronze Husky on Baraga Sandstone • Campus Mall",
+            coordinate = LatLngCoord(latitude = 47.11878, longitude = -88.54815)
+        ),
+        MTUCampusLandmark(
+            id = "float-copper",
+            name = "Presque Isle Float Copper Boulder",
+            subtitle = "21-Ton Glacial Native Copper Specimen • Outside Dow & M&M",
+            coordinate = LatLngCoord(latitude = 47.11905, longitude = -88.54535)
+        ),
+        MTUCampusLandmark(
+            id = "velodrome-coffee",
+            name = "Velodrome Coffee Company Cafe",
+            subtitle = "Espresso, Matcha & Pastries • Van Pelt Library 1F Lobby",
+            coordinate = LatLngCoord(latitude = 47.11852, longitude = -88.54785)
+        ),
+        MTUCampusLandmark(
+            id = "north-coast-grill",
+            name = "North Coast Grill & Deli + MUB Market",
+            subtitle = "Burgers, Pasties, Subs & Convenience Store • MUB Ground Floor",
+            coordinate = LatLngCoord(latitude = 47.11925, longitude = -88.54935)
+        ),
+        MTUCampusLandmark(
+            id = "war-memorial",
+            name = "Michigan Tech War Memorial Wall",
+            subtitle = "Historic Honor Plaza • Between ROTC & Campus Mall",
+            coordinate = LatLngCoord(latitude = 47.11998, longitude = -88.54995)
+        ),
+        MTUCampusLandmark(
+            id = "teaching-greenhouse",
+            name = "Biological Sciences Teaching Greenhouse",
+            subtitle = "Glass Botanical Conservatory • South Wing of Dow Building (#8)",
+            coordinate = LatLngCoord(latitude = 47.11942, longitude = -88.54605)
+        ),
+        MTUCampusLandmark(
+            id = "husky-fan-pantry",
+            name = "Husky FAN Food Pantry",
+            subtitle = "Free Student Grocery & Nutrition Resource • Hamawand Wellness (#3)",
+            coordinate = LatLngCoord(latitude = 47.11975, longitude = -88.55045)
+        ),
+        MTUCampusLandmark(
+            id = "broomball-rinks",
+            name = "Walker Lawn & IRHC Broomball Rinks",
+            subtitle = "3 Lighted Winter Ice Rinks (Black, Gold, Silver) + Warming Shelter",
+            coordinate = LatLngCoord(latitude = 47.11735, longitude = -88.54410)
+        ),
+        MTUCampusLandmark(
+            id = "campus-cafe-wads",
+            name = "Campus Cafe & WMTU 91.9 FM Studio",
+            subtitle = "Late-Night Burgers, Shakes & Student Radio • Wadsworth Ground Fl",
+            coordinate = LatLngCoord(latitude = 47.11622, longitude = -88.54255)
+        ),
+        MTUCampusLandmark(
+            id = "copper-corner",
+            name = "Copper Corner Market & Grill",
+            subtitle = "Grab-and-Go Market & Residential Dining • West McNair Hall (#40)",
+            coordinate = LatLngCoord(latitude = 47.11548, longitude = -88.54095)
+        ),
+        MTUCampusLandmark(
+            id = "alumni-way-arch",
+            name = "Alumni Way & Class of 1928 Gateway Arch",
+            subtitle = "Pedestrian Promenade between Fisher Hall & Walker Lawn",
+            coordinate = LatLngCoord(latitude = 47.11755, longitude = -88.54505)
         ),
         MTUCampusLandmark(
             id = "us41-overpass",
-            name = "U.S. 41 Pedestrian Overpass",
-            subtitle = "Bridge to GLRC Waterfront",
-            coordinate = LatLngCoord(latitude = 47.1197, longitude = -88.5458)
+            name = "U.S. 41 Enclosed Skywalk Overpass",
+            subtitle = "Heated Bridge from Dow Building (#8) to GLRC Waterfront (#102)",
+            coordinate = LatLngCoord(latitude = 47.12028, longitude = -88.54612)
         ),
         MTUCampusLandmark(
-            id = "portage-waterfront",
-            name = "Portage Lake Waterway",
-            subtitle = "North Shoreline Orientation Reference",
-            coordinate = LatLngCoord(latitude = 47.1211, longitude = -88.5468)
+            id = "rv-agassiz-dock",
+            name = "R/V Agassiz & Polar Research Slips",
+            subtitle = "Great Lakes Research Vessels & Marine Autonomy Dock • GLRC",
+            coordinate = LatLngCoord(latitude = 47.12132, longitude = -88.54530)
         ),
         MTUCampusLandmark(
-            id = "townsend-corridor",
-            name = "Townsend Drive Circle",
-            subtitle = "Main South Campus Road & Shuttle Loop",
-            coordinate = LatLngCoord(latitude = 47.1181, longitude = -88.5478)
+            id = "princes-point",
+            name = "Prince's Point Waterfront Park & Fire Pits",
+            subtitle = "Portage Lake Shoreline Trail, Gazebo & Sunset Hammock Grove",
+            coordinate = LatLngCoord(latitude = 47.11940, longitude = -88.53820)
+        ),
+        MTUCampusLandmark(
+            id = "kearly-stadium",
+            name = "Kearly Stadium & Sherman Field",
+            subtitle = "Husky Football, Track & Field Complex • East of SDC (#24)",
+            coordinate = LatLngCoord(latitude = 47.11280, longitude = -88.54410)
+        ),
+        MTUCampusLandmark(
+            id = "gates-tennis",
+            name = "Gates Tennis Center & Tech Trails Trailhead",
+            subtitle = "Indoor Courts, Nordic Ski Waxing Cabins & MTB Singletrack",
+            coordinate = LatLngCoord(latitude = 47.11035, longitude = -88.54715)
+        ),
+        MTUCampusLandmark(
+            id = "seaman-mineral-museum",
+            name = "A.E. Seaman Mineral Museum",
+            subtitle = "Official Mineralogical Museum of Michigan • Sharon Ave Uphill",
+            coordinate = LatLngCoord(latitude = 47.11120, longitude = -88.55350)
         )
     )
 
     val skywalkSegments: List<MTUSkywalkSegment> = listOf(
         MTUSkywalkSegment(
             id = "sky-1",
-            title = "MUB → Van Pelt Library Skywalk",
-            fromCoord = LatLngCoord(latitude = 47.1192, longitude = -88.5494),
-            toCoord = LatLngCoord(latitude = 47.1187, longitude = -88.5469)
+            title = "ME-EM (#20) ↔ Chem Sci (#19) ↔ H-STEM (#114) Lab Spine",
+            fromCoord = LatLngCoord(latitude = 47.11976, longitude = -88.54935),
+            toCoord = LatLngCoord(latitude = 47.11912, longitude = -88.54802)
         ),
         MTUSkywalkSegment(
             id = "sky-2",
-            title = "Van Pelt Library → Rekhi Hall Tunnel/Connector",
-            fromCoord = LatLngCoord(latitude = 47.1187, longitude = -88.5469),
-            toCoord = LatLngCoord(latitude = 47.1189, longitude = -88.5458)
+            title = "Chem Sci (#19) ↔ EERC (#7) ↔ Dow (#8) Enclosed Bridge",
+            fromCoord = LatLngCoord(latitude = 47.11969, longitude = -88.54837),
+            toCoord = LatLngCoord(latitude = 47.11970, longitude = -88.54627)
         ),
         MTUSkywalkSegment(
             id = "sky-3",
-            title = "Rekhi Hall → EERC Indoor Walkway",
-            fromCoord = LatLngCoord(latitude = 47.1189, longitude = -88.5458),
-            toCoord = LatLngCoord(latitude = 47.1185, longitude = -88.5447)
+            title = "Dow (#8) ↔ Dillman (#14) ↔ M&M (#12) East Engineering Spine",
+            fromCoord = LatLngCoord(latitude = 47.11970, longitude = -88.54627),
+            toCoord = LatLngCoord(latitude = 47.11847, longitude = -88.54463)
         ),
         MTUSkywalkSegment(
             id = "sky-4",
-            title = "Library North Exit → U.S. 41 Overpass → GLRC",
-            fromCoord = LatLngCoord(latitude = 47.1187, longitude = -88.5469),
-            toCoord = LatLngCoord(latitude = 47.1205, longitude = -88.5452)
+            title = "Rekhi Hall (#28) ↔ Fisher Hall (#15) 2nd-Floor Glass Skywalk",
+            fromCoord = LatLngCoord(latitude = 47.11801, longitude = -88.54695),
+            toCoord = LatLngCoord(latitude = 47.11761, longitude = -88.54586)
+        ),
+        MTUSkywalkSegment(
+            id = "sky-5",
+            title = "Library (#17) ↔ Rekhi (#28) ↔ EERC (#7) Mall Concourse",
+            fromCoord = LatLngCoord(latitude = 47.11859, longitude = -88.54798),
+            toCoord = LatLngCoord(latitude = 47.11906, longitude = -88.54714)
+        ),
+        MTUSkywalkSegment(
+            id = "sky-6",
+            title = "Dow (#8) → U.S. 41 Skywalk Overpass → GLRC Waterfront (#102)",
+            fromCoord = LatLngCoord(latitude = 47.11970, longitude = -88.54627),
+            toCoord = LatLngCoord(latitude = 47.12095, longitude = -88.54572)
+        ),
+        MTUSkywalkSegment(
+            id = "sky-7",
+            title = "Walker Center (#11) ↔ Rozsa Performing Arts (#10) Indoor Concourse",
+            fromCoord = LatLngCoord(latitude = 47.11695, longitude = -88.54251),
+            toCoord = LatLngCoord(latitude = 47.11711, longitude = -88.54165)
         )
     )
 
@@ -471,40 +623,65 @@ object MTUCampusData {
         MTUShuttleStop(
             id = "stop-mub",
             name = "MUB Husky Shuttle Hub",
-            routeName = "Campus Core Loop",
+            routeName = "Campus Core & Shopping Loop",
             etaMinutes = 2,
-            coordinate = LatLngCoord(latitude = 47.1195, longitude = -88.5490)
+            coordinate = LatLngCoord(latitude = 47.11905, longitude = -88.54940)
         ),
         MTUShuttleStop(
             id = "stop-rekhi",
-            name = "Rekhi / Library Stop",
-            routeName = "East Campus Shuttle",
-            etaMinutes = 5,
-            coordinate = LatLngCoord(latitude = 47.1183, longitude = -88.5462)
+            name = "Rekhi / Fisher / Library Stop",
+            routeName = "Academic Mall Loop",
+            etaMinutes = 4,
+            coordinate = LatLngCoord(latitude = 47.11775, longitude = -88.54650)
         ),
         MTUShuttleStop(
             id = "stop-wads",
-            name = "Wadsworth Hall Stop",
-            routeName = "Residential Express",
-            etaMinutes = 4,
-            coordinate = LatLngCoord(latitude = 47.1174, longitude = -88.5432)
+            name = "Wadsworth / Walker Stop",
+            routeName = "East Residence Express",
+            etaMinutes = 3,
+            coordinate = LatLngCoord(latitude = 47.11655, longitude = -88.54295)
+        ),
+        MTUShuttleStop(
+            id = "stop-mcnair",
+            name = "McNair / Cliff Drive Stop",
+            routeName = "Upper Residence & Daniell Heights",
+            etaMinutes = 6,
+            coordinate = LatLngCoord(latitude = 47.11570, longitude = -88.54090)
+        ),
+        MTUShuttleStop(
+            id = "stop-sdc",
+            name = "SDC / MacInnes Ice Arena Stop",
+            routeName = "Uphill Athletics & Lot 24 Shuttle",
+            etaMinutes = 5,
+            coordinate = LatLngCoord(latitude = 47.11350, longitude = -88.54820)
+        ),
+        MTUShuttleStop(
+            id = "stop-lakeshore",
+            name = "Downtown Lakeshore Center Stop",
+            routeName = "City of Houghton Commuter",
+            etaMinutes = 8,
+            coordinate = LatLngCoord(latitude = 47.12140, longitude = -88.56250)
         )
     )
 
     fun campusRouteCoordinates(to: MTUBuilding, winterMode: Boolean): List<LatLngCoord> {
-        val mubHub = LatLngCoord(latitude = 47.1192, longitude = -88.5494)
-        val libraryHub = LatLngCoord(latitude = 47.1187, longitude = -88.5469)
-        val rekhiHub = LatLngCoord(latitude = 47.1189, longitude = -88.5458)
-        val townsendMid = LatLngCoord(latitude = 47.1183, longitude = -88.5478)
+        val mubHub = LatLngCoord(latitude = 47.11932, longitude = -88.54935)
+        val libraryHub = LatLngCoord(latitude = 47.11859, longitude = -88.54798)
+        val rekhiHub = LatLngCoord(latitude = 47.11801, longitude = -88.54695)
+        val eercHub = LatLngCoord(latitude = 47.11906, longitude = -88.54714)
+        val dowHub = LatLngCoord(latitude = 47.11970, longitude = -88.54627)
+        val townsendMid = LatLngCoord(latitude = 47.11820, longitude = -88.54840)
 
         return when (to.id) {
             "mub" -> listOf(townsendMid, mubHub)
             "library" -> listOf(mubHub, libraryHub)
             "rekhi" -> if (winterMode) listOf(mubHub, libraryHub, rekhiHub) else listOf(mubHub, townsendMid, rekhiHub)
-            "eerc" -> if (winterMode) listOf(mubHub, libraryHub, rekhiHub, to.coordinate) else listOf(mubHub, townsendMid, rekhiHub, to.coordinate)
+            "fisher" -> if (winterMode) listOf(mubHub, libraryHub, rekhiHub, to.coordinate) else listOf(mubHub, townsendMid, to.coordinate)
+            "eerc", "hstem", "chemsci", "meem" -> if (winterMode) listOf(mubHub, libraryHub, eercHub, to.coordinate) else listOf(mubHub, to.coordinate)
+            "dow", "dillman", "mm" -> if (winterMode) listOf(mubHub, libraryHub, eercHub, dowHub, to.coordinate) else listOf(mubHub, libraryHub, to.coordinate)
             "glrc" -> {
-                val overpass = LatLngCoord(latitude = 47.1197, longitude = -88.5458)
-                listOf(mubHub, libraryHub, overpass, to.coordinate)
+                val overpass = LatLngCoord(latitude = 47.12028, longitude = -88.54612)
+                listOf(mubHub, libraryHub, dowHub, overpass, to.coordinate)
             }
             else -> listOf(mubHub, townsendMid, to.coordinate)
         }
@@ -518,8 +695,8 @@ object MTUCampusData {
             shortName = "Rekhi Hall",
             buildingNumber = 28,
             category = MTULocationCategory.FACULTY_OFFICES,
-            latitude = 47.1189,
-            longitude = -88.5458,
+            latitude = 47.11801,
+            longitude = -88.54695,
             primaryHighlight = "CS Main Office & Advising • Rm 322",
             secondaryHighlight = "CCLC Tutoring Center (Rm 209) & Lecture Hall 214",
             openHoursText = "Open Now • 7:00 AM – 11:00 PM",
@@ -598,8 +775,8 @@ object MTUCampusData {
             shortName = "Admin Building",
             buildingNumber = 1,
             category = MTULocationCategory.STUDENT_SUPPORT,
-            latitude = 47.1195,
-            longitude = -88.5482,
+            latitude = 47.11991,
+            longitude = -88.55138,
             primaryHighlight = "Waino Wahtera Center, Registrar & Dean • Rm 130",
             secondaryHighlight = "Financial Aid (103) • Career Services (220) • Grad School (414)",
             openHoursText = "Open Now • 8:00 AM – 5:00 PM",
@@ -668,8 +845,8 @@ object MTUCampusData {
             shortName = "Van Pelt & Opie Library",
             buildingNumber = 17,
             category = MTULocationCategory.LEARNING_CENTERS,
-            latitude = 47.1187,
-            longitude = -88.5469,
+            latitude = 47.11859,
+            longitude = -88.54798,
             primaryHighlight = "IT Service Center & HuskyCard • Rm 101",
             secondaryHighlight = "Library Service Center & 24/7 Commons • 1st Floor",
             openHoursText = "Open 24 Hours • IT Desk until 6:00 PM",
@@ -724,8 +901,8 @@ object MTUCampusData {
             shortName = "EERC",
             buildingNumber = 7,
             category = MTULocationCategory.FACULTY_OFFICES,
-            latitude = 47.1185,
-            longitude = -88.5447,
+            latitude = 47.11906,
+            longitude = -88.54714,
             primaryHighlight = "ECE Dept Chair (Rm 121) & Advising (Rm 520)",
             secondaryHighlight = "The Alley Makerspace (Rm 518) & Applied Computing (4F)",
             openHoursText = "Open Now • 7:00 AM – 10:00 PM",
@@ -813,8 +990,8 @@ object MTUCampusData {
             shortName = "MUB",
             buildingNumber = 34,
             category = MTULocationCategory.TRANSIT_DINING,
-            latitude = 47.1192,
-            longitude = -88.5494,
+            latitude = 47.11932,
+            longitude = -88.54935,
             primaryHighlight = "Student Leadership & Involvement • Rm 112",
             secondaryHighlight = "Husky Den Food Court (2F) & Skywalk Hub",
             openHoursText = "Open Now • 7:00 AM – 11:00 PM",
@@ -867,8 +1044,8 @@ object MTUCampusData {
             shortName = "GLRC",
             buildingNumber = 102,
             category = MTULocationCategory.LEARNING_CENTERS,
-            latitude = 47.1205,
-            longitude = -88.5452,
+            latitude = 47.12095,
+            longitude = -88.54572,
             primaryHighlight = "GLRC Director (Dr. Timothy Havens) • Rm 307",
             secondaryHighlight = "Data Science & Sensing (Dr. Evan Lucas) • Rm 211",
             openHoursText = "Open Now • 8:00 AM – 6:00 PM",
@@ -919,8 +1096,8 @@ object MTUCampusData {
             shortName = "AOB • Business",
             buildingNumber = 5,
             category = MTULocationCategory.FACULTY_OFFICES,
-            latitude = 47.1198,
-            longitude = -88.5508,
+            latitude = 47.12046,
+            longitude = -88.55084,
             primaryHighlight = "Business Advising (Ryan Neely) • Rm 108",
             secondaryHighlight = "Dean's Suite (Rm 103) & MIS / Finance Faculty (GF & 1F)",
             openHoursText = "Open Now • 8:00 AM – 5:00 PM",
@@ -964,15 +1141,15 @@ object MTUCampusData {
             )
         ),
 
-        // 8. Wadsworth Hall (Bldg #37)
+        // 8. Wadsworth Hall (Bldg #32)
         MTUBuilding(
             id = "wads",
             name = "Wadsworth Hall",
             shortName = "Wadsworth Hall",
-            buildingNumber = 37,
+            buildingNumber = 32,
             category = MTULocationCategory.TRANSIT_DINING,
-            latitude = 47.1173,
-            longitude = -88.5430,
+            latitude = 47.11608,
+            longitude = -88.54225,
             primaryHighlight = "Residence Education & Housing Services • Rm 153",
             secondaryHighlight = "Wadsworth Dining Hall & Campus Care Clinic",
             openHoursText = "Open Now • Front Desk 7:00 AM – 11:00 PM",
@@ -999,15 +1176,15 @@ object MTUCampusData {
             )
         ),
 
-        // 9. McAllister Welcome Center (Bldg #107)
+        // 9. John and Muriel McAllister Welcome Center (Bldg #97)
         MTUBuilding(
             id = "mcallister",
-            name = "McAllister Welcome Center",
+            name = "John and Muriel McAllister Welcome Center",
             shortName = "Welcome Center",
-            buildingNumber = 107,
+            buildingNumber = 97,
             category = MTULocationCategory.STUDENT_SUPPORT,
-            latitude = 47.1185,
-            longitude = -88.5487,
+            latitude = 47.11942,
+            longitude = -88.55046,
             primaryHighlight = "Undergraduate Admissions • Main Suite",
             secondaryHighlight = "Campus Tours & Prospective Student Center",
             openHoursText = "Open Now • 8:00 AM – 5:00 PM",
@@ -1034,27 +1211,27 @@ object MTUCampusData {
             )
         ),
 
-        // 10. Widmaier House (Bldg #96)
+        // 10. Harold Meese Center (Public Safety & Police • Bldg #4)
         MTUBuilding(
-            id = "widmaier",
-            name = "Widmaier House (Public Safety & Police)",
-            shortName = "Public Safety",
-            buildingNumber = 96,
+            id = "meese",
+            name = "Harold Meese Center (Public Safety & Police)",
+            shortName = "Meese • Public Safety",
+            buildingNumber = 4,
             category = MTULocationCategory.STUDENT_SUPPORT,
-            latitude = 47.1180,
-            longitude = -88.5492,
-            primaryHighlight = "Public Safety and Police Services • 206 MacInnes Dr.",
+            latitude = 47.12046,
+            longitude = -88.55290,
+            primaryHighlight = "Public Safety and Police Services • 24/7 Dispatch",
             secondaryHighlight = "24/7 Campus Dispatch, Escort Service & Lost and Found",
             openHoursText = "Open 24 Hours • 24/7 Emergency Support",
             isOpenNow = true,
             walkMinutesOutdoor = 3,
             walkMinutesIndoor = 3,
             hasSkywalkAccess = false,
-            skywalkRouteSummary = "Located at 206 MacInnes Drive, just south of McAllister Welcome Center (3 min walk)",
+            skywalkRouteSummary = "Located on West College Ave right next to Administration Building (3 min walk)",
             phone = "906-487-2216",
             email = "psps@mtu.edu",
             officialURL = "https://www.mtu.edu/publicsafety/",
-            matchingOfficePrefixes = listOf("Widmaier", "MacInnes", "Public Safety"),
+            matchingOfficePrefixes = listOf("Meese", "Widmaier", "MacInnes", "Public Safety"),
             floors = listOf(
                 MTUFloorLevel(
                     levelCode = "1F",
@@ -1062,7 +1239,7 @@ object MTUCampusData {
                     elevatorPoint = NormalizedPoint(0.45f, 0.78f),
                     hallwaySpineX = 0.56f,
                     rooms = listOf(
-                        MTUFloorRoom(id = "widmaier-101", roomNumber = "Rm 101", title = "Public Safety and Police Services", subtitle = "Widmaier House, 206 MacInnes Dr. • Non-Emergency & Safety", roleBadge = "Campus Safety", officeHours = "Open 24 Hours", phone = "906-487-2216", email = "psps@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.34f), doorwayPoint = NormalizedPoint(0.59f, 0.33f))
+                        MTUFloorRoom(id = "widmaier-101", roomNumber = "Rm 101", title = "Public Safety and Police Services", subtitle = "Harold Meese Center • Non-Emergency & 24/7 Safety", roleBadge = "Campus Safety", officeHours = "Open 24 Hours", phone = "906-487-2216", email = "psps@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.34f), doorwayPoint = NormalizedPoint(0.59f, 0.33f))
                     )
                 )
             )
@@ -1075,8 +1252,8 @@ object MTUCampusData {
             shortName = "SDC • Athletics",
             buildingNumber = 24,
             category = MTULocationCategory.TRANSIT_DINING,
-            latitude = 47.1145,
-            longitude = -88.5476,
+            latitude = 47.11312,
+            longitude = -88.54769,
             primaryHighlight = "Student Development Complex Main Office • Rm 100",
             secondaryHighlight = "MacInnes Ice Arena, Fitness Center & Varsity Pool",
             openHoursText = "Open Now • 6:00 AM – 10:00 PM",
@@ -1084,7 +1261,7 @@ object MTUCampusData {
             walkMinutesOutdoor = 8,
             walkMinutesIndoor = 7,
             hasSkywalkAccess = false,
-            skywalkRouteSummary = "Walk south up MacInnes Drive past Widmaier House or ride Husky Shuttle (8 min)",
+            skywalkRouteSummary = "Walk south up MacInnes Drive or ride Husky Shuttle (8 min)",
             phone = "906-487-2578",
             email = "sdc@mtu.edu",
             officialURL = "https://www.michigantechhuskies.com/",
@@ -1141,6 +1318,591 @@ object MTUCampusData {
                     hallwaySpineX = 0.56f,
                     rooms = listOf(
                         MTUFloorRoom(id = "lakeshore-200", roomNumber = "2nd Fl", title = "Human Resources Office", subtitle = "Lakeshore Center, 2nd Floor • Student Jobs, I-9 & Benefits", roleBadge = "Human Resources", officeHours = "Open Now • 8:00 AM – 5:00 PM", phone = "906-487-2280", email = "hr-help@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.34f), doorwayPoint = NormalizedPoint(0.59f, 0.33f))
+                    )
+                )
+            )
+        ),
+
+        // 13. Hillside Place (Bldg #38)
+        MTUBuilding(
+            id = "hillside",
+            name = "Hillside Place",
+            shortName = "Hillside Place",
+            buildingNumber = 38,
+            category = MTULocationCategory.TRANSIT_DINING,
+            latitude = 47.11622,
+            longitude = -88.54533,
+            primaryHighlight = "Upperclassmen Apartment Living • Rm 100",
+            secondaryHighlight = "Hillside Community Lounge & Study Suites",
+            openHoursText = "Open 24 Hours • Resident Card Access",
+            isOpenNow = true,
+            walkMinutesOutdoor = 4,
+            walkMinutesIndoor = 4,
+            hasSkywalkAccess = false,
+            skywalkRouteSummary = "Walk south across Townsend Drive from Rekhi Hall / Fisher Hall (3 min walk)",
+            phone = "906-487-2682",
+            email = "housing@mtu.edu",
+            officialURL = "https://www.mtu.edu/housing/",
+            matchingOfficePrefixes = listOf("Hillside"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • Hillside Community Center & Study Lounge",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "hillside-101", roomNumber = "Rm 101", title = "Hillside Place Front Desk & Commons", subtitle = "Apartment Style Residence Hall • Hillside 1F", roleBadge = "Campus Housing", officeHours = "Open 24 Hours", phone = "906-487-2682", email = "housing@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.34f), doorwayPoint = NormalizedPoint(0.59f, 0.33f))
+                    )
+                )
+            )
+        ),
+
+        // 14. Fisher Hall (Bldg #15)
+        MTUBuilding(
+            id = "fisher",
+            name = "Fisher Hall (Physics & Mathematical Sciences)",
+            shortName = "Fisher Hall",
+            buildingNumber = 15,
+            category = MTULocationCategory.LEARNING_CENTERS,
+            latitude = 47.11761,
+            longitude = -88.54586,
+            primaryHighlight = "Fisher 135 Lecture Auditorium & Math Learning Center • Rm 205",
+            secondaryHighlight = "Physics Dept (Rm 118) & Math Sciences Office (Rm 306)",
+            openHoursText = "Open Now • 7:00 AM – 11:00 PM",
+            isOpenNow = true,
+            walkMinutesOutdoor = 4,
+            walkMinutesIndoor = 3,
+            hasSkywalkAccess = true,
+            skywalkRouteSummary = "MUB → Library → Rekhi Hall 2F → Fisher Hall 2F Glass Skywalk Bridge (3 min heated walk)",
+            phone = "906-487-2068",
+            email = "mathdept@mtu.edu",
+            officialURL = "https://www.mtu.edu/math/",
+            matchingOfficePrefixes = listOf("Fisher"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • Fisher 135 Main Auditorium & Physics Dept Office",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "fisher-135", roomNumber = "Rm 135", title = "Fisher 135 Lecture Auditorium", subtitle = "Campus Largest 480-Seat Lecture Hall & Film Board Theater", roleBadge = "Classroom", officeHours = "Lectures 8:00 AM – 5:00 PM • Movies Fri/Sat", phone = "906-487-2086", email = "physics@mtu.edu", rect = NormalizedRect(0.08f, 0.14f, 0.25f, 0.34f), doorwayPoint = NormalizedPoint(0.33f, 0.31f)),
+                        MTUFloorRoom(id = "fisher-138", roomNumber = "Rm 138", title = "Fisher 138 Lecture Hall", subtitle = "Large Tiered STEM Lecture Hall • Fisher 1F", roleBadge = "Classroom", officeHours = "Lectures 8:00 AM – 5:00 PM", phone = "906-487-2086", email = "physics@mtu.edu", rect = NormalizedRect(0.08f, 0.52f, 0.25f, 0.28f), doorwayPoint = NormalizedPoint(0.33f, 0.66f)),
+                        MTUFloorRoom(id = "fisher-118", roomNumber = "Rm 118", title = "Physics Department Main Office", subtitle = "Dr. Ravindra Pandey (Chair) & Advising • Fisher 118", roleBadge = "Physics Dept", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2086", email = "physics@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.30f), doorwayPoint = NormalizedPoint(0.59f, 0.31f)),
+                        MTUFloorRoom(id = "fisher-101", roomNumber = "Rm 101", title = "Physics Learning Center (PLC)", subtitle = "Walk-in Introductory Physics Coaching • Fisher 1F", roleBadge = "Learning Center", officeHours = "Open 10:00 AM – 5:00 PM", phone = "906-487-2086", email = "physics@mtu.edu", rect = NormalizedRect(0.59f, 0.50f, 0.27f, 0.28f), doorwayPoint = NormalizedPoint(0.59f, 0.64f))
+                    )
+                ),
+                MTUFloorLevel(
+                    levelCode = "2F",
+                    levelTitle = "2nd Floor • Math Learning Center (MLC) & Rekhi Skywalk Bridge",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "fisher-205", roomNumber = "Rm 205", title = "Math Learning Center (MLC)", subtitle = "Calculus, Linear Algebra & Diff Eq Walk-in Tutoring • Fisher 205", roleBadge = "Learning Center", officeHours = "Open Now • 10:00 AM – 6:00 PM", phone = "906-487-2068", email = "mlc@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "fisher-230", roomNumber = "Skywalk", title = "Fisher ↔ Rekhi 2nd-Floor Glass Skywalk", subtitle = "Heated Indoor Connector Bridge to Rekhi Hall 2F", roleBadge = "Winter Route", officeHours = "Open 24 Hours", phone = "906-487-2068", email = "mathdept@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.28f), doorwayPoint = NormalizedPoint(0.33f, 0.32f))
+                    )
+                ),
+                MTUFloorLevel(
+                    levelCode = "3F",
+                    levelTitle = "3rd Floor • Mathematical Sciences Department & Statistics",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "fisher-306", roomNumber = "Rm 306", title = "Mathematical Sciences Main Office", subtitle = "Dr. Jiguang Sun (Chair) & Math Advising • Fisher 306", roleBadge = "Math Dept Hub", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2068", email = "mathdept@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "fisher-320", roomNumber = "Rm 320", title = "Computational Math & Statistics Seminar Room", subtitle = "Colloquium & Graduate Instruction • Fisher 320", roleBadge = "Classroom", officeHours = "8:00 AM – 5:00 PM", phone = "906-487-2068", email = "mathdept@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.28f), doorwayPoint = NormalizedPoint(0.33f, 0.32f))
+                    )
+                )
+            )
+        ),
+
+        // 15. Grover C. Dillman Hall (Bldg #14)
+        MTUBuilding(
+            id = "dillman",
+            name = "Grover C. Dillman Hall (Civil, Env & First-Year Eng)",
+            shortName = "Dillman Hall",
+            buildingNumber = 14,
+            category = MTULocationCategory.FACULTY_OFFICES,
+            latitude = 47.11871,
+            longitude = -88.54586,
+            primaryHighlight = "Engineering Fundamentals & First-Year Learning Center • Rm 112",
+            secondaryHighlight = "Civil, Environmental & Geospatial Engineering • Rm 201",
+            openHoursText = "Open Now • 7:30 AM – 10:00 PM",
+            isOpenNow = true,
+            walkMinutesOutdoor = 4,
+            walkMinutesIndoor = 3,
+            hasSkywalkAccess = true,
+            skywalkRouteSummary = "Connected indoors between Dow Building (#8), EERC (#7), and M&M (#12)",
+            phone = "906-487-2520",
+            email = "cege@mtu.edu",
+            officialURL = "https://www.mtu.edu/cege/",
+            matchingOfficePrefixes = listOf("Dillman"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • Engineering Fundamentals (ENG 1101/1102) & Learning Center",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "dillman-112", roomNumber = "Rm 112", title = "Engineering Fundamentals Main Office & EFLC", subtitle = "First-Year Engineering Advising & Coaching • Dillman 112", roleBadge = "Learning Center", officeHours = "Open Now • 8:00 AM – 5:00 PM", phone = "906-487-3057", email = "ef@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "dillman-104", roomNumber = "Rm 104", title = "First-Year Design Studio & MATLAB Lab", subtitle = "ENG 1101/1102 Collaborative Classroom • Dillman 104", roleBadge = "Computer Lab", officeHours = "Open 8:00 AM – 9:00 PM", phone = "906-487-3057", email = "ef@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                ),
+                MTUFloorLevel(
+                    levelCode = "2F",
+                    levelTitle = "2nd Floor • Civil, Environmental & Geospatial Engineering (CEGE)",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "dillman-201", roomNumber = "Rm 201", title = "CEGE Department Main Office & Advising", subtitle = "Dr. Audra Morse (Chair) & Undergrad Advising • Dillman 201", roleBadge = "CEGE Dept Hub", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2520", email = "cege@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "dillman-214", roomNumber = "Rm 214", title = "Structural & Transportation Design Lab", subtitle = "Civil & Geospatial Senior Capstone Studio • Dillman 214", roleBadge = "Design Lab", officeHours = "Open 8:00 AM – 8:00 PM", phone = "906-487-2520", email = "cege@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                )
+            )
+        ),
+
+        // 16. R. L. Smith Building (ME-EM • Bldg #20)
+        MTUBuilding(
+            id = "meem",
+            name = "R. L. Smith Building (Mechanical & Aerospace Eng • ME-EM)",
+            shortName = "ME-EM Tower",
+            buildingNumber = 20,
+            category = MTULocationCategory.FACULTY_OFFICES,
+            latitude = 47.11976,
+            longitude = -88.54935,
+            primaryHighlight = "MAE Dept & Undergrad Advising • 2nd Floor (Rm 204)",
+            secondaryHighlight = "Senior Capstone & Enterprise Design Studios • 1F & 3F",
+            openHoursText = "Open Now • 7:00 AM – 10:00 PM",
+            isOpenNow = true,
+            walkMinutesOutdoor = 3,
+            walkMinutesIndoor = 2,
+            hasSkywalkAccess = true,
+            skywalkRouteSummary = "Directly across from MUB North Doors & connected via heated skywalk to Chem Sci (#19)",
+            phone = "906-487-2551",
+            email = "mae@mtu.edu",
+            officialURL = "https://www.mtu.edu/mechanical/",
+            matchingOfficePrefixes = listOf("ME-EM", "MEEM", "R. L. Smith", "R.L. Smith"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • ME-EM 111/112 Auditoriums & Machine Shop",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "meem-112", roomNumber = "Rm 112", title = "ME-EM 111 / 112 Lecture Auditoriums", subtitle = "Main Mechanical Engineering Lecture Halls • ME-EM 1F", roleBadge = "Classroom", officeHours = "Classes 8:00 AM – 5:00 PM", phone = "906-487-2551", email = "mae@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "meem-120", roomNumber = "Rm 120", title = " Aerospace & Clean Snowmobile Enterprise Bay", subtitle = "High-Bay Prototyping & Dynamometer Test Cells • ME-EM 1F", roleBadge = "Enterprise Lab", officeHours = "Open 8:00 AM – 9:00 PM", phone = "906-487-2551", email = "mae@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                ),
+                MTUFloorLevel(
+                    levelCode = "2F",
+                    levelTitle = "2nd Floor • MAE Department Main Office, Advising & Skywalk",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "meem-204", roomNumber = "Rm 204", title = "Mechanical & Aerospace Engineering Main Office", subtitle = "Dr. Jason Blough (Chair) & MAE Advising • ME-EM 204", roleBadge = "MAE Dept & Advising", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2551", email = "mae@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "meem-215", roomNumber = "Rm 215", title = "ME Learning Center (MELC)", subtitle = "Statics, Mechanics of Materials & Dynamics Coaching • ME-EM 2F", roleBadge = "Learning Center", officeHours = "Open 10:00 AM – 5:00 PM", phone = "906-487-2551", email = "mae@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                )
+            )
+        ),
+
+        // 17. Dow Environmental Sciences and Engineering Building (Bldg #8)
+        MTUBuilding(
+            id = "dow",
+            name = "Dow Environmental Sciences and Engineering Building",
+            shortName = "Dow Building",
+            buildingNumber = 8,
+            category = MTULocationCategory.FACULTY_OFFICES,
+            latitude = 47.11970,
+            longitude = -88.54627,
+            primaryHighlight = "Biological Sciences (Rm 740) & Geological/Mining Eng (Rm 630)",
+            secondaryHighlight = "Teaching Greenhouse Conservatory & GLRC Skywalk Bridge",
+            openHoursText = "Open Now • 7:00 AM – 10:00 PM",
+            isOpenNow = true,
+            walkMinutesOutdoor = 4,
+            walkMinutesIndoor = 3,
+            hasSkywalkAccess = true,
+            skywalkRouteSummary = "Connected indoors to EERC (#7), Dillman (#14), and the U.S. 41 Skywalk Overpass to GLRC (#102)",
+            phone = "906-487-2025",
+            email = "biosci@mtu.edu",
+            officialURL = "https://www.mtu.edu/biological/",
+            matchingOfficePrefixes = listOf("Dow"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "6F",
+                    levelTitle = "6th Floor • Geological & Mining Engineering & US-41 Skywalk",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "dow-630", roomNumber = "Rm 630", title = "Geological & Mining Engineering and Sciences (GMES)", subtitle = "Dr. Aleksey Smirnov (Chair) & Advising • Dow 630", roleBadge = "GMES Dept Hub", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2531", email = "gmes@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "dow-641", roomNumber = "Rm 641", title = "Dow 641 & 642 Lecture Auditoriums", subtitle = "Main Environmental & Earth Sciences Lecture Halls", roleBadge = "Classroom", officeHours = "Classes 8:00 AM – 5:00 PM", phone = "906-487-2531", email = "gmes@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                ),
+                MTUFloorLevel(
+                    levelCode = "7F",
+                    levelTitle = "7th Floor • Biological Sciences Department & Pre-Health Advising",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "dow-740", roomNumber = "Rm 740", title = "Biological Sciences Main Office & Pre-Health", subtitle = "Dr. Casey Huckins (Chair) & Biology Advising • Dow 740", roleBadge = "Biology Dept Hub", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2025", email = "biosci@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "dow-710", roomNumber = "Rm 710", title = "Biological Sciences Learning Center (BLC)", subtitle = "Intro Biology, Anatomy & Microbiology Coaching • Dow 7F", roleBadge = "Learning Center", officeHours = "Open 10:00 AM – 5:00 PM", phone = "906-487-2025", email = "biosci@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                )
+            )
+        ),
+
+        // 18. Chemical Sciences and Engineering Building (Bldg #19)
+        MTUBuilding(
+            id = "chemsci",
+            name = "Chemical Sciences and Engineering Building",
+            shortName = "Chem Sci",
+            buildingNumber = 19,
+            category = MTULocationCategory.LEARNING_CENTERS,
+            latitude = 47.11969,
+            longitude = -88.54837,
+            primaryHighlight = "Chemistry Learning Center (Rm 208) & Chem Eng Office (Rm 203)",
+            secondaryHighlight = "Bridged directly to H-STEM Complex (#114) & ME-EM (#20)",
+            openHoursText = "Open Now • 7:30 AM – 10:00 PM",
+            isOpenNow = true,
+            walkMinutesOutdoor = 3,
+            walkMinutesIndoor = 2,
+            hasSkywalkAccess = true,
+            skywalkRouteSummary = "Directly connected indoors to H-STEM Complex (#114), ME-EM (#20), and EERC (#7)",
+            phone = "906-487-2047",
+            email = "chemeng@mtu.edu",
+            officialURL = "https://www.mtu.edu/chemical/",
+            matchingOfficePrefixes = listOf("Chemical Sciences", "Chem Sci"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • Chemistry Department Office & Unit Operations Lab",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "chem-101", roomNumber = "Rm 101", title = "Chemistry Department Main Office", subtitle = "Dr. Athar Ata (Chair) & Chemistry Advising • Chem Sci 101", roleBadge = "Chemistry Dept", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2048", email = "chemistry@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "chem-115", roomNumber = "Rm 115", title = "Process Control & Unit Operations Pilot Plant", subtitle = "Two-Story Chemical Engineering Pilot Lab • Chem Sci 1F", roleBadge = "Research Lab", officeHours = "8:00 AM – 6:00 PM", phone = "906-487-2047", email = "chemeng@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                ),
+                MTUFloorLevel(
+                    levelCode = "2F",
+                    levelTitle = "2nd Floor • Chemistry Learning Center (CLC) & Chemical Eng Office",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "chem-208", roomNumber = "Rm 208", title = "Chemistry Learning Center (CLC)", subtitle = "Walk-in Gen Chem & Organic Chem Coaching • Chem Sci 208", roleBadge = "Learning Center", officeHours = "Open Now • 9:00 AM – 5:00 PM", phone = "906-487-2048", email = "clc@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "chem-203", roomNumber = "Rm 203", title = "Chemical Engineering Main Office", subtitle = "Dr. Michael Mullins (Chair) & ChE Advising • Chem Sci 203", roleBadge = "Chem Eng Dept", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2047", email = "chemeng@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                )
+            )
+        ),
+
+        // 19. H-STEM Engineering and Health Technologies Complex (Bldg #114)
+        MTUBuilding(
+            id = "hstem",
+            name = "H-STEM Engineering and Health Technologies Complex",
+            shortName = "H-STEM Complex",
+            buildingNumber = 114,
+            category = MTULocationCategory.LEARNING_CENTERS,
+            latitude = 47.11912,
+            longitude = -88.54802,
+            primaryHighlight = "Biomedical Engineering & Kinesiology Research Suites",
+            secondaryHighlight = "Newest Campus Facility (2024) • Shared Laser & Cell Labs",
+            openHoursText = "Open Now • 7:30 AM – 10:00 PM",
+            isOpenNow = true,
+            walkMinutesOutdoor = 3,
+            walkMinutesIndoor = 2,
+            hasSkywalkAccess = true,
+            skywalkRouteSummary = "Directly adjoins Chemical Sciences (#19) on the north edge of the Campus Mall",
+            phone = "906-487-2772",
+            email = "bme@mtu.edu",
+            officialURL = "https://www.mtu.edu/biomedical/",
+            matchingOfficePrefixes = listOf("H-STEM", "HSTEM"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • Kinesiology & Integrative Physiology (KIP) & Atrium",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "hstem-101", roomNumber = "Rm 101", title = "H-STEM Collaborative Atrium & KIP Labs", subtitle = "Human Biomechanics, Neuromechanics & Exercise Physiology", roleBadge = "Research Lab", officeHours = "Open Now • 8:00 AM – 6:00 PM", phone = "906-487-2772", email = "kip@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "hstem-120", roomNumber = "Rm 120", title = "Shared Laser & Advanced Microscopy Facility", subtitle = "Core Bio-Imaging & Photonics Suite • H-STEM 1F", roleBadge = "Research Lab", officeHours = "Open 8:00 AM – 6:00 PM", phone = "906-487-2772", email = "bme@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                ),
+                MTUFloorLevel(
+                    levelCode = "2F",
+                    levelTitle = "2nd Floor • Biomedical Engineering (BME) & Tissue Engineering",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "hstem-204", roomNumber = "Rm 204", title = "Biomedical Engineering Department Suite", subtitle = "Dr. Sean Kirkpatrick (Chair) & BME Advising • H-STEM 2F", roleBadge = "BME Dept Hub", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2772", email = "bme@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f))
+                    )
+                )
+            )
+        ),
+
+        // 20. Minerals and Materials Engineering Building (M&M • Bldg #12)
+        MTUBuilding(
+            id = "mm",
+            name = "Minerals and Materials Engineering Building (M&M)",
+            shortName = "M&M Building",
+            buildingNumber = 12,
+            category = MTULocationCategory.FACULTY_OFFICES,
+            latitude = 47.11847,
+            longitude = -88.54463,
+            primaryHighlight = "Materials Science & Engineering (Rm 312) & Foundry Corridor",
+            secondaryHighlight = "Presque Isle 21-Ton Float Copper Boulder Outside North Plaza",
+            openHoursText = "Open Now • 7:30 AM – 10:00 PM",
+            isOpenNow = true,
+            walkMinutesOutdoor = 5,
+            walkMinutesIndoor = 4,
+            hasSkywalkAccess = true,
+            skywalkRouteSummary = "Eastern anchor of the main indoor academic spine via Dillman Hall (#14) and Dow (#8)",
+            phone = "906-487-2630",
+            email = "mse@mtu.edu",
+            officialURL = "https://www.mtu.edu/materials/",
+            matchingOfficePrefixes = listOf("M&M", "Minerals and Materials"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • Metal Casting Foundry & Materials Characterization",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "mm-u113", roomNumber = "Rm U113", title = "M&M U113 Lecture Auditorium", subtitle = "Main Materials Engineering Lecture Hall • M&M 1F", roleBadge = "Classroom", officeHours = "Classes 8:00 AM – 5:00 PM", phone = "906-487-2630", email = "mse@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "mm-105", roomNumber = "Rm 105", title = "Metal Casting Foundry & Electron Microscopy Lab", subtitle = "Melt Deck, SEM/TEM & Alloy Processing • M&M 1F", roleBadge = "Research Lab", officeHours = "8:00 AM – 5:00 PM", phone = "906-487-2630", email = "mse@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                ),
+                MTUFloorLevel(
+                    levelCode = "3F",
+                    levelTitle = "3rd Floor • Materials Science & Engineering Main Office",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "mm-312", roomNumber = "Rm 312", title = "Materials Science & Engineering Main Office", subtitle = "MSE Department Chair & Undergraduate Advising • M&M 312", roleBadge = "MSE Dept Hub", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2630", email = "mse@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f))
+                    )
+                )
+            )
+        ),
+
+        // 21. Walker Arts and Humanities Center (Bldg #11)
+        MTUBuilding(
+            id = "walker",
+            name = "Walker Arts and Humanities Center",
+            shortName = "Walker Center",
+            buildingNumber = 11,
+            category = MTULocationCategory.LEARNING_CENTERS,
+            latitude = 47.11695,
+            longitude = -88.54251,
+            primaryHighlight = "MTU Writing Center (Rm 107) & Humanities Dept (Rm 319)",
+            secondaryHighlight = "McArdle Black Box Theatre (2F) & Overlooks Broomball Rinks",
+            openHoursText = "Open Now • 7:30 AM – 10:00 PM",
+            isOpenNow = true,
+            walkMinutesOutdoor = 6,
+            walkMinutesIndoor = 5,
+            hasSkywalkAccess = true,
+            skywalkRouteSummary = "Directly connected indoors to the Rozsa Center for the Performing Arts (#10)",
+            phone = "906-487-2007",
+            email = "humanities@mtu.edu",
+            officialURL = "https://www.mtu.edu/humanities/",
+            matchingOfficePrefixes = listOf("Walker"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • Michigan Tech Writing Center & Modern Languages",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "walker-107", roomNumber = "Rm 107", title = "Michigan Tech Writing Center", subtitle = "One-on-One Composition, Resume & Thesis Coaching • Walker 107", roleBadge = "Learning Center", officeHours = "Open Now • 10:00 AM – 5:00 PM", phone = "906-487-2582", email = "writingcenter@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "walker-120", roomNumber = "Rm 120", title = "Visual & Performing Arts Main Office", subtitle = "Theatre, Music, Sound Design & Audio Production • Walker 120", roleBadge = "VPA Dept Hub", officeHours = "Open 8:00 AM – 4:30 PM", phone = "906-487-2067", email = "vpa@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                ),
+                MTUFloorLevel(
+                    levelCode = "2F",
+                    levelTitle = "2nd Floor • McArdle Theatre & Rozsa Center Indoor Concourse",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "walker-207", roomNumber = "Rm 207", title = "McArdle Black Box Theatre", subtitle = "Experimental Theatre & Sound Stage • Walker 207", roleBadge = "Event Space", officeHours = "Performance & Rehearsal Hours", phone = "906-487-2067", email = "vpa@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f))
+                    )
+                ),
+                MTUFloorLevel(
+                    levelCode = "3F",
+                    levelTitle = "3rd Floor • Humanities Department & College of Sciences & Arts",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "walker-319", roomNumber = "Rm 319", title = "Humanities Department Main Office", subtitle = "Composition, Technical Communication & Philosophy • Walker 319", roleBadge = "Humanities Dept", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2007", email = "humanities@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f))
+                    )
+                )
+            )
+        ),
+
+        // 22. Rozsa Center for the Performing Arts (Bldg #10)
+        MTUBuilding(
+            id = "rozsa",
+            name = "Rozsa Center for the Performing Arts",
+            shortName = "Rozsa Center",
+            buildingNumber = 10,
+            category = MTULocationCategory.TRANSIT_DINING,
+            latitude = 47.11711,
+            longitude = -88.54165,
+            primaryHighlight = "1,100-Seat Concert Hall & Main Stage Auditorium",
+            secondaryHighlight = "Rozsa Art Gallery (A-Space) & Box Office Lobby",
+            openHoursText = "Open Now • Box Office 11:00 AM – 5:00 PM",
+            isOpenNow = true,
+            walkMinutesOutdoor = 7,
+            walkMinutesIndoor = 6,
+            hasSkywalkAccess = true,
+            skywalkRouteSummary = "Connected directly to Walker Arts & Humanities Center (#11) via indoor concourse",
+            phone = "906-487-3200",
+            email = "rozsa@mtu.edu",
+            officialURL = "https://www.mtu.edu/rozsa/",
+            matchingOfficePrefixes = listOf("Rozsa"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • Rozsa Concert Hall, Art Gallery & Box Office",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "rozsa-100", roomNumber = "Lobby", title = "Rozsa Box Office & A-Space Art Gallery", subtitle = "Performing Arts Tickets & Contemporary Exhibitions • Rozsa 1F", roleBadge = "Event Space", officeHours = "Mon–Fri 11:00 AM – 5:00 PM", phone = "906-487-3200", email = "rozsa@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "rozsa-hall", roomNumber = "Stage", title = "Rozsa Main Concert Auditorium", subtitle = "Keweenaw Symphony Orchestra, Jazz Lab Band & Touring Shows", roleBadge = "Event Space", officeHours = "Show Nights & Rehearsals", phone = "906-487-3200", email = "rozsa@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                )
+            )
+        ),
+
+        // 23. Douglass Houghton Hall (DHH • Bldg #31)
+        MTUBuilding(
+            id = "dhh",
+            name = "Douglass Houghton Hall (DHH)",
+            shortName = "DHH",
+            buildingNumber = 31,
+            category = MTULocationCategory.TRANSIT_DINING,
+            latitude = 47.11805,
+            longitude = -88.54354,
+            primaryHighlight = "Historic Collegiate Gothic Residence Hall (Est. 1939)",
+            secondaryHighlight = "DHH Ballroom, Study Commons & Overlooks Broomball Rinks",
+            openHoursText = "Open 24 Hours • Resident HuskyCard Access",
+            isOpenNow = true,
+            walkMinutesOutdoor = 5,
+            walkMinutesIndoor = 5,
+            hasSkywalkAccess = false,
+            skywalkRouteSummary = "Just east of Fisher Hall (#15) and M&M (#12) bordering the Walker Lawn Broomball Rinks",
+            phone = "906-487-2682",
+            email = "housing@mtu.edu",
+            officialURL = "https://www.mtu.edu/housing/",
+            matchingOfficePrefixes = listOf("Douglass Houghton", "DHH"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • DHH Historic Ballroom, Reception Desk & Kitchen",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "dhh-101", roomNumber = "Rm 101", title = "DHH Main Reception & Historic Ballroom", subtitle = "Community Piano Lounge & Resident Services • DHH 1F", roleBadge = "Campus Housing", officeHours = "Open 24 Hours", phone = "906-487-2682", email = "housing@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.34f), doorwayPoint = NormalizedPoint(0.59f, 0.33f))
+                    )
+                )
+            )
+        ),
+
+        // 24. U. J. Noblet Forestry Building (Bldg #18)
+        MTUBuilding(
+            id = "noblet",
+            name = "U. J. Noblet Forestry Building (CFRES)",
+            shortName = "Noblet Forestry",
+            buildingNumber = 18,
+            category = MTULocationCategory.FACULTY_OFFICES,
+            latitude = 47.11456,
+            longitude = -88.54771,
+            primaryHighlight = "College of Forest Resources & Environmental Science • Rm 114",
+            secondaryHighlight = "Forestry Greenhouse, GIS Spatial Lab & Wood Atrium",
+            openHoursText = "Open Now • 7:30 AM – 9:00 PM",
+            isOpenNow = true,
+            walkMinutesOutdoor = 6,
+            walkMinutesIndoor = 6,
+            hasSkywalkAccess = false,
+            skywalkRouteSummary = "Walk south up MacInnes Drive past Hillside Place or ride theSDC Shuttle (6 min)",
+            phone = "906-487-2454",
+            email = "cfres@mtu.edu",
+            officialURL = "https://www.mtu.edu/forest/",
+            matchingOfficePrefixes = listOf("Noblet", "Forestry"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • CFRES Dean's Suite, Advising & Timber Atrium",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "noblet-114", roomNumber = "Rm 114", title = "CFRES Main Office & Student Advising", subtitle = "Dr. David Flaspohler (Dean) & Forestry/Ecology Advising • Noblet 114", roleBadge = "Forestry Dept Hub", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2454", email = "cfres@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "noblet-140", roomNumber = "Rm 140", title = "GIS & Remote Sensing Spatial Lab", subtitle = "Environmental Data & LiDAR Mapping Studio • Noblet 140", roleBadge = "Computer Lab", officeHours = "Open 8:00 AM – 8:00 PM", phone = "906-487-2454", email = "cfres@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                    )
+                )
+            )
+        ),
+
+        // 25. West & East McNair Residence Halls (Bldg #40)
+        MTUBuilding(
+            id = "mcnair",
+            name = "West and East McNair Residence Halls",
+            shortName = "McNair Halls",
+            buildingNumber = 40,
+            category = MTULocationCategory.TRANSIT_DINING,
+            latitude = 47.11552,
+            longitude = -88.53967,
+            primaryHighlight = "McNair Dining Hall & Copper Corner Market",
+            secondaryHighlight = "East Campus Residence Complex on Cliff Drive",
+            openHoursText = "Open Now • Dining 7:00 AM – 8:00 PM",
+            isOpenNow = true,
+            walkMinutesOutdoor = 8,
+            walkMinutesIndoor = 7,
+            hasSkywalkAccess = false,
+            skywalkRouteSummary = "East of Wadsworth Hall (#32) along Cliff Drive; served by the East Residence Shuttle",
+            phone = "906-487-2682",
+            email = "housing@mtu.edu",
+            officialURL = "https://www.mtu.edu/housing/",
+            matchingOfficePrefixes = listOf("McNair"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • McNair Dining Room, Copper Corner & Reception",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "mcnair-101", roomNumber = "Dining", title = "McNair Dining Room & Copper Corner Market", subtitle = "All-You-Care-To-Eat Residential Dining & Market • McNair 1F", roleBadge = "Dining Hall", officeHours = "Open Now • 7:00 AM – 8:00 PM", phone = "906-487-2682", email = "dining@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.34f), doorwayPoint = NormalizedPoint(0.59f, 0.33f))
+                    )
+                )
+            )
+        ),
+
+        // 26. Hamawand Health and Wellness Center (Bldg #3)
+        MTUBuilding(
+            id = "wellness",
+            name = "Hamawand Health and Wellness Center",
+            shortName = "Hamawand Wellness",
+            buildingNumber = 3,
+            category = MTULocationCategory.STUDENT_SUPPORT,
+            latitude = 47.11975,
+            longitude = -88.55045,
+            primaryHighlight = "Center for Student Mental Health & Well-Being",
+            secondaryHighlight = "Husky FAN Food Pantry & Health Promotion Suite",
+            openHoursText = "Open Now • 8:00 AM – 5:00 PM",
+            isOpenNow = true,
+            walkMinutesOutdoor = 2,
+            walkMinutesIndoor = 2,
+            hasSkywalkAccess = false,
+            skywalkRouteSummary = "Centrally located between Administration Building (#1) and MUB (#34)",
+            phone = "906-487-2538",
+            email = "counseling@mtu.edu",
+            officialURL = "https://www.mtu.edu/well-being/",
+            matchingOfficePrefixes = listOf("Hamawand", "Wellness"),
+            floors = listOf(
+                MTUFloorLevel(
+                    levelCode = "1F",
+                    levelTitle = "1st Floor • Student Mental Health, Counseling & Husky FAN Pantry",
+                    elevatorPoint = NormalizedPoint(0.45f, 0.78f),
+                    hallwaySpineX = 0.56f,
+                    rooms = listOf(
+                        MTUFloorRoom(id = "wellness-101", roomNumber = "Rm 101", title = "Student Mental Health & Well-Being Reception", subtitle = "Confidential Counseling, Workshops & Crisis Care • Bldg #3", roleBadge = "Health & Wellness", officeHours = "Open Now • 8:00 AM – 5:00 PM", phone = "906-487-2538", email = "counseling@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "wellness-110", roomNumber = "Rm 110", title = "Husky FAN (Food Access Network) Pantry", subtitle = "Free Campus Food Pantry for Students • Hamawand Wellness 1F", roleBadge = "Student Support", officeHours = "Open Daily with HuskyCard", phone = "906-487-2538", email = "huskyfan@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
                     )
                 )
             )

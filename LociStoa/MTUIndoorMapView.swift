@@ -10,18 +10,27 @@ struct MTUIndoorMapView: View {
     var onBackToCampusMap: (() -> Void)? = nil
     var onClose: (() -> Void)? = nil
     
+    @State private var overrideBuilding: MTUBuilding? = nil
     @State private var selectedFloorCode: String = "1F"
     @State private var selectedRoom: MTUFloorRoom? = nil
     @State private var selectedPortalID: String = "elevator"
     @State private var showAnimatedPath: Bool = true
     @State private var showTurnByTurnSteps: Bool = false
+    @State private var blueprintDarkMode: Bool = false
+    @State private var canvasZoom: CGFloat = 1.0
+    @State private var canvasOffset: CGSize = .zero
+    @State private var lastDragOffset: CGSize = .zero
+    
+    private var activeBuilding: MTUBuilding {
+        overrideBuilding ?? building
+    }
     
     private var currentFloor: MTUFloorLevel {
-        building.floors.first(where: { $0.levelCode == selectedFloorCode }) ?? building.floors[0]
+        activeBuilding.floors.first(where: { $0.levelCode == selectedFloorCode }) ?? activeBuilding.floors[0]
     }
     
     private var availablePortals: [MTUFloorEntryPortal] {
-        currentFloor.entryPortals(for: building)
+        currentFloor.entryPortals(for: activeBuilding)
     }
     
     private var activePortal: MTUFloorEntryPortal {
@@ -31,7 +40,7 @@ struct MTUIndoorMapView: View {
     private var floorContacts: [Contact] {
         directoryContacts.filter { contact in
             guard let office = contact.office else { return false }
-            let matchesBuilding = building.matchingOfficePrefixes.contains { office.localizedCaseInsensitiveContains($0) }
+            let matchesBuilding = activeBuilding.matchingOfficePrefixes.contains { office.localizedCaseInsensitiveContains($0) }
             guard matchesBuilding else { return false }
             if selectedFloorCode == "GF" {
                 return office.localizedCaseInsensitiveContains("G0")
@@ -48,10 +57,11 @@ struct MTUIndoorMapView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                lociBackground.ignoresSafeArea()
+                (blueprintDarkMode ? Color(red: 0.05, green: 0.08, blue: 0.14) : lociBackground)
+                    .ignoresSafeArea()
                 
-                VStack(spacing: 8) {
-                    // 1. Top Building & Floor Context Bar + Route Start Selector
+                VStack(spacing: 6) {
+                    // 1. Top Building & Floor Context Bar + Route Start Selector + Wing Zoom Strip
                     headerAndPortalBar
                     
                     // 2. Interactive Architectural Floor Plan Canvas + Floor Switcher
@@ -82,7 +92,28 @@ struct MTUIndoorMapView: View {
                                         .allowsHitTesting(false)
                                 }
                             }
+                            .scaleEffect(canvasZoom)
+                            .offset(canvasOffset)
+                            .contentShape(Rectangle())
+                            .gesture(
+                                DragGesture(minimumDistance: 8)
+                                    .onChanged { value in
+                                        guard canvasZoom > 1.01 else { return }
+                                        let maxX = w * (canvasZoom - 1.0) * 0.48
+                                        let maxY = h * (canvasZoom - 1.0) * 0.48
+                                        let rawX = lastDragOffset.width + value.translation.width
+                                        let rawY = lastDragOffset.height + value.translation.height
+                                        canvasOffset = CGSize(
+                                            width: min(maxX, max(-maxX, rawX)),
+                                            height: min(maxY, max(-maxY, rawY))
+                                        )
+                                    }
+                                    .onEnded { _ in
+                                        lastDragOffset = canvasOffset
+                                    }
+                            )
                         }
+                        .clipped()
                         
                         // Vertical Floor Switcher Pill on Right Side
                         floorSwitcherColumn
@@ -97,7 +128,7 @@ struct MTUIndoorMapView: View {
                     }
                 }
             }
-            .navigationTitle("\(building.shortName) • Bldg #\(building.buildingNumber)")
+            .navigationTitle("\(activeBuilding.shortName) • Bldg #\(activeBuilding.buildingNumber)")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -127,11 +158,11 @@ struct MTUIndoorMapView: View {
                 }
             }
             .onAppear {
-                let startFloor = initialFloorCode ?? building.floors.last?.levelCode ?? "1F"
+                let startFloor = initialFloorCode ?? activeBuilding.floors.last?.levelCode ?? "1F"
                 selectedFloorCode = startFloor
                 if let initialRoom = initialRoom {
                     selectedRoom = initialRoom
-                } else if let floor = building.floors.first(where: { $0.levelCode == startFloor }) ?? building.floors.first {
+                } else if let floor = activeBuilding.floors.first(where: { $0.levelCode == startFloor }) ?? activeBuilding.floors.first {
                     selectedRoom = floor.rooms.first
                 }
                 selectedPortalID = availablePortals.first?.id ?? "elevator"
@@ -142,16 +173,49 @@ struct MTUIndoorMapView: View {
     // MARK: - 1. Header & Route Entry Portal Selector
     private var headerAndPortalBar: some View {
         VStack(spacing: 6) {
-            HStack(spacing: 8) {
-                Image(systemName: "building.2.crop.circle.fill")
-                    .foregroundColor(lociAccent)
-                Text(currentFloor.levelTitle)
-                    .font(.caption.bold())
-                    .foregroundColor(lociAccent)
-                    .lineLimit(1)
+            HStack(spacing: 6) {
+                // Quick Building Switcher Menu (All 25 MTU Buildings)
+                Menu {
+                    Section("All 25 MTU Campus Buildings") {
+                        ForEach(MTUCampusData.buildings) { candidate in
+                            Button(action: {
+                                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                    overrideBuilding = candidate
+                                    selectedFloorCode = candidate.floors.first?.levelCode ?? "1F"
+                                    selectedRoom = candidate.floors.first?.rooms.first
+                                    selectedPortalID = "elevator"
+                                    resetZoom()
+                                }
+                            }) {
+                                Label(
+                                    "Bldg #\(candidate.buildingNumber) • \(candidate.shortName) (\(candidate.name))",
+                                    systemImage: candidate.id == activeBuilding.id ? "checkmark.circle.fill" : "building.2.fill"
+                                )
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "building.2.crop.circle.fill")
+                            .foregroundColor(lociAccent)
+                        Text(currentFloor.levelTitle)
+                            .font(.caption.bold())
+                            .foregroundColor(blueprintDarkMode ? .white : lociAccent)
+                            .lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(blueprintDarkMode ? Color.white.opacity(0.12) : Color.white.opacity(0.88))
+                    .clipShape(Capsule())
+                }
+                
                 Spacer()
+                
                 if let room = selectedRoom {
-                    let summary = currentFloor.routeSummary(from: activePortal, to: room, building: building)
+                    let summary = currentFloor.routeSummary(from: activePortal, to: room, building: activeBuilding)
                     HStack(spacing: 4) {
                         Image(systemName: "figure.walk")
                             .font(.system(size: 10, weight: .bold))
@@ -160,10 +224,25 @@ struct MTUIndoorMapView: View {
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background( Color.white.opacity(0.9))
+                    .background(Color.white.opacity(0.92))
                     .foregroundColor(lociAccent)
                     .clipShape(Capsule())
                 }
+                
+                // Blueprint Atmospheric Theme Toggle (Daylight vs CAD Night)
+                Button(action: {
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        blueprintDarkMode.toggle()
+                    }
+                }) {
+                    Image(systemName: blueprintDarkMode ? "sun.max.fill" : "moon.stars.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .padding(6)
+                        .background(blueprintDarkMode ? Color.cyan.opacity(0.25) : Color.white.opacity(0.9))
+                        .foregroundColor(blueprintDarkMode ? .cyan : lociAccent)
+                        .clipShape(Circle())
+                }
+                
                 Button(action: {
                     withAnimation(.easeInOut(duration: 0.25)) {
                         showAnimatedPath.toggle()
@@ -178,14 +257,14 @@ struct MTUIndoorMapView: View {
                         .clipShape(Capsule())
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 14)
             
-            // Route Start Point ("Route From:") + Room Color Legend
+            // Route Start Point ("Route From:") + Wing Zoom Focus Controls
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    Text("Route From:")
+                    Text("Start:")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(blueprintDarkMode ? .white.opacity(0.7) : .secondary)
                     
                     ForEach(availablePortals) { portal in
                         let isSelected = (activePortal.id == portal.id)
@@ -203,12 +282,65 @@ struct MTUIndoorMapView: View {
                             }
                             .padding(.horizontal, 9)
                             .padding(.vertical, 4)
-                            .background(isSelected ? lociAccent : Color.white.opacity(0.85))
+                            .background(isSelected ? lociAccent : Color.white.opacity(0.88))
                             .foregroundColor(isSelected ? .white : .primary)
                             .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
                     }
+                    
+                    Divider()
+                        .frame(height: 14)
+                        .padding(.horizontal, 2)
+                    
+                    // Wing Zoom & Spacing Controls
+                    Text("Focus:")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(blueprintDarkMode ? .white.opacity(0.7) : .secondary)
+                    
+                    Button(action: { resetZoom() }) {
+                        Text("1x Full")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(canvasZoom <= 1.05 ? lociAccent : Color.white.opacity(0.85))
+                            .foregroundColor(canvasZoom <= 1.05 ? .white : .primary)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    
+                    Button(action: { focusWing(offsetX: 95, zoom: 1.55) }) {
+                        Text("West Wing")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.85))
+                            .foregroundColor(.primary)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    
+                    Button(action: { focusWing(offsetX: 0, zoom: 1.55) }) {
+                        Text("Central Core")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.85))
+                            .foregroundColor(.primary)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    
+                    Button(action: { focusWing(offsetX: -95, zoom: 1.55) }) {
+                        Text("East Wing")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.85))
+                            .foregroundColor(.primary)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
                     
                     Divider()
                         .frame(height: 14)
@@ -226,75 +358,126 @@ struct MTUIndoorMapView: View {
                         }
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(Color.white.opacity(0.65))
+                        .background(Color.white.opacity(0.75))
                         .clipShape(Capsule())
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 14)
             }
         }
         .padding(.top, 4)
     }
     
+    private func resetZoom() {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
+            canvasZoom = 1.0
+            canvasOffset = .zero
+            lastDragOffset = .zero
+        }
+    }
+    
+    private func focusWing(offsetX: CGFloat, zoom: CGFloat) {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
+            canvasZoom = zoom
+            canvasOffset = CGSize(width: offsetX, height: 0)
+            lastDragOffset = canvasOffset
+        }
+    }
+    
     // MARK: - 2. Architectural Blueprint Layer (Orientation, Corridors & Landmarks)
     private func architecturalBlueprintLayer(w: CGFloat, h: CGFloat) -> some View {
-        ZStack {
+        let shellFill = blueprintDarkMode ? Color(red: 0.08, green: 0.13, blue: 0.22).opacity(0.92) : Color.white.opacity(0.66)
+        let shellStroke = blueprintDarkMode ? Color.cyan.opacity(0.45) : Color.primary.opacity(0.32)
+        let wingFill = blueprintDarkMode ? Color(red: 0.11, green: 0.17, blue: 0.28).opacity(0.75) : Color.white.opacity(0.48)
+        let corridorFill = blueprintDarkMode ? Color(red: 0.05, green: 0.09, blue: 0.16).opacity(0.95) : lociBackground.opacity(0.78)
+        let gridStroke = blueprintDarkMode ? Color.cyan.opacity(0.08) : Color.primary.opacity(0.045)
+        
+        return ZStack {
             // Outer Architectural Building Footprint Shell
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.white.opacity(0.62))
+                .fill(shellFill)
                 .frame(width: w * 0.84, height: h * 0.88)
                 .overlay(
+                    // Fine Architectural CAD Grid inside Building Shell
+                    Canvas { ctx, size in
+                        let step: CGFloat = 22
+                        var gridPath = Path()
+                        var x: CGFloat = step
+                        while x < size.width {
+                            gridPath.move(to: CGPoint(x: x, y: 0))
+                            gridPath.addLine(to: CGPoint(x: x, y: size.height))
+                            x += step
+                        }
+                        var y: CGFloat = step
+                        while y < size.height {
+                            gridPath.move(to: CGPoint(x: 0, y: y))
+                            gridPath.addLine(to: CGPoint(x: size.width, y: y))
+                            y += step
+                        }
+                        ctx.stroke(gridPath, with: .color(gridStroke), lineWidth: 0.75)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                )
+                .overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Color.primary.opacity(0.32), lineWidth: 2)
+                        .stroke(shellStroke, lineWidth: 2.2)
                 )
                 .position(x: w * 0.46, y: h * 0.50)
             
             // Subtle Wing Zone Backgrounds
             // West Wing Background
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.45))
+                .fill(wingFill)
                 .frame(width: w * 0.26, height: h * 0.82)
                 .position(x: w * 0.205, y: h * 0.50)
             
             // East Wing Background
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.45))
+                .fill(wingFill)
                 .frame(width: w * 0.28, height: h * 0.82)
                 .position(x: w * 0.725, y: h * 0.50)
             
             // Multi-Corridor Hallway Network
             // 1) West North-South Corridor
             RoundedRectangle(cornerRadius: 6)
-                .fill(lociBackground.opacity(0.75))
+                .fill(corridorFill)
                 .frame(width: w * 0.048, height: h * 0.80)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(blueprintDarkMode ? Color.cyan.opacity(0.22) : Color.primary.opacity(0.08), lineWidth: 0.8)
+                )
                 .position(x: w * currentFloor.westHallwaySpineX, y: h * 0.50)
             
             // 2) East North-South Main Corridor
             RoundedRectangle(cornerRadius: 6)
-                .fill(lociBackground.opacity(0.75))
+                .fill(corridorFill)
                 .frame(width: w * 0.052, height: h * 0.80)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(blueprintDarkMode ? Color.cyan.opacity(0.22) : Color.primary.opacity(0.08), lineWidth: 0.8)
+                )
                 .position(x: w * currentFloor.hallwaySpineX, y: h * 0.50)
             
             // 3) North Cross-Corridor
             RoundedRectangle(cornerRadius: 6)
-                .fill(lociBackground.opacity(0.75))
+                .fill(corridorFill)
                 .frame(width: w * 0.24, height: h * 0.045)
                 .position(x: w * 0.46, y: h * currentFloor.northCrossHallY)
             
             // 4) South Lobby Cross-Corridor
             RoundedRectangle(cornerRadius: 6)
-                .fill(lociBackground.opacity(0.75))
+                .fill(corridorFill)
                 .frame(width: w * 0.24, height: h * 0.055)
                 .position(x: w * 0.46, y: h * currentFloor.southCrossHallY)
             
             // Skywalk / West Connector Corridor (if applicable)
-            if building.hasSkywalkAccess && (currentFloor.levelCode == "1F" || currentFloor.levelCode == "2F") {
+            if activeBuilding.hasSkywalkAccess && (currentFloor.levelCode == "1F" || currentFloor.levelCode == "2F") {
                 RoundedRectangle(cornerRadius: 4)
-                    .fill(Color.blue.opacity(0.14))
+                    .fill(Color.blue.opacity(blueprintDarkMode ? 0.25 : 0.14))
                     .frame(width: w * 0.28, height: h * 0.045)
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
-                            .stroke(Color.blue.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                            .stroke(Color.blue.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
                     )
                     .position(x: w * 0.22, y: h * 0.50)
             }
@@ -303,19 +486,19 @@ struct MTUIndoorMapView: View {
             Text("WEST WING")
                 .font(.system(size: 8, weight: .heavy, design: .rounded))
                 .tracking(0.8)
-                .foregroundColor(.secondary.opacity(0.7))
+                .foregroundColor(blueprintDarkMode ? .cyan.opacity(0.75) : .secondary.opacity(0.7))
                 .position(x: w * 0.20, y: h * 0.08)
             
             Text("CENTRAL CORE")
                 .font(.system(size: 8, weight: .heavy, design: .rounded))
                 .tracking(0.6)
-                .foregroundColor(.secondary.opacity(0.7))
+                .foregroundColor(blueprintDarkMode ? .cyan.opacity(0.75) : .secondary.opacity(0.7))
                 .position(x: w * 0.455, y: h * 0.08)
             
             Text("EAST WING")
                 .font(.system(size: 8, weight: .heavy, design: .rounded))
                 .tracking(0.8)
-                .foregroundColor(.secondary.opacity(0.7))
+                .foregroundColor(blueprintDarkMode ? .cyan.opacity(0.75) : .secondary.opacity(0.7))
                 .position(x: w * 0.72, y: h * 0.08)
             
             // Exterior Wall Reference Orientation Pills (North, South, West, East)
@@ -324,15 +507,15 @@ struct MTUIndoorMapView: View {
                 Image(systemName: "safari.fill")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundColor(lociAccent)
-                Text("▲ NORTH: \(building.northReference)")
+                Text("▲ NORTH: \(activeBuilding.northReference)")
                     .font(.system(size: 9, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary.opacity(0.8))
+                    .foregroundColor(.primary.opacity(0.85))
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 3)
-            .background(Color.white.opacity(0.92))
+            .background(Color.white.opacity(0.94))
             .clipShape(Capsule())
-            .overlay(Capsule().stroke(lociAccent.opacity(0.3), lineWidth: 1))
+            .overlay(Capsule().stroke(lociAccent.opacity(0.35), lineWidth: 1))
             .position(x: w * 0.46, y: h * 0.03)
             
             // SOUTH Reference Banner
@@ -340,39 +523,39 @@ struct MTUIndoorMapView: View {
                 Image(systemName: "road.lanes")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundColor(lociAccent)
-                Text("▼ SOUTH: \(building.southReference)")
+                Text("▼ SOUTH: \(activeBuilding.southReference)")
                     .font(.system(size: 9, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary.opacity(0.8))
+                    .foregroundColor(.primary.opacity(0.85))
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 3)
-            .background(Color.white.opacity(0.92))
+            .background(Color.white.opacity(0.94))
             .clipShape(Capsule())
-            .overlay(Capsule().stroke(lociAccent.opacity(0.3), lineWidth: 1))
+            .overlay(Capsule().stroke(lociAccent.opacity(0.35), lineWidth: 1))
             .position(x: w * 0.46, y: h * 0.97)
             
             // WEST & EAST Reference Badges
             HStack(spacing: 3) {
-                Text("◀ W: \(building.westReference)")
+                Text("◀ W: \(activeBuilding.westReference)")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundColor(.secondary)
                     .lineLimit(1)
             }
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(Color.white.opacity(0.85))
+            .background(Color.white.opacity(0.88))
             .clipShape(Capsule())
             .position(x: w * 0.18, y: h * 0.925)
             
             HStack(spacing: 3) {
-                Text("E: \(building.eastReference) ▶")
+                Text("E: \(activeBuilding.eastReference) ▶")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundColor(.secondary)
                     .lineLimit(1)
             }
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(Color.white.opacity(0.85))
+            .background(Color.white.opacity(0.88))
             .clipShape(Capsule())
             .position(x: w * 0.72, y: h * 0.925)
             
@@ -389,7 +572,7 @@ struct MTUIndoorMapView: View {
                     .foregroundColor(.secondary)
             }
             .frame(width: 32, height: 36)
-            .background(Color.white.opacity(0.92))
+            .background(Color.white.opacity(0.94))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.primary.opacity(0.15), lineWidth: 1))
             .position(x: w * 0.09, y: h * 0.04)
@@ -407,12 +590,12 @@ struct MTUIndoorMapView: View {
             }
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
-            .background(Color.white.opacity(0.85))
+            .background(Color.white.opacity(0.88))
             .cornerRadius(4)
             .position(x: w * 0.08, y: h * 0.965)
             
             // Central Service Core Landmarks (Elevator, North/South Stairs, Restrooms, Water, Doors, Skywalk)
-            ForEach(currentFloor.landmarks(for: building)) { landmark in
+            ForEach(currentFloor.landmarks(for: activeBuilding)) { landmark in
                 let isPortalOrigin = (activePortal.point == landmark.point)
                 VStack(spacing: 1) {
                     Image(systemName: landmark.kind.icon)
@@ -441,19 +624,32 @@ struct MTUIndoorMapView: View {
     // MARK: - 3. Interactive Room Card & Doorway Marker
     private func roomButton(for room: MTUFloorRoom, w: CGFloat, h: CGFloat) -> some View {
         let isSelected = (selectedRoom?.id == room.id)
-        let roomW = w * room.rect.width
-        let roomH = h * room.rect.height
+        // Add 3.5pt visual wall separation so rooms have realistic architectural breathing room
+        let roomW = max(22, (w * room.rect.width) - 3.5)
+        let roomH = max(18, (h * room.rect.height) - 3.0)
         let roomX = w * room.rect.midX
         let roomY = h * room.rect.midY
         let isCompact = (roomH < 44)
         let kindColor = room.kind.color
+        let doorPt = CGPoint(x: w * room.doorwayPoint.x, y: h * room.doorwayPoint.y)
         
         return ZStack {
+            // Subtle Doorway Threshold Tick Line connecting room to corridor spine
+            Path { path in
+                path.move(to: CGPoint(x: roomX, y: roomY))
+                path.addLine(to: doorPt)
+            }
+            .stroke(
+                isSelected ? lociAccent.opacity(0.6) : kindColor.opacity(0.28),
+                style: StrokeStyle(lineWidth: isSelected ? 1.8 : 1.0, dash: [2, 2])
+            )
+            .allowsHitTesting(false)
+            
             // Doorway Threshold Marker on Corridor Edge
             Circle()
-                .fill(isSelected ? lociAccent : kindColor.opacity(0.65))
-                .frame(width: isSelected ? 8 : 5, height: isSelected ? 8 : 5)
-                .position(x: w * room.doorwayPoint.x, y: h * room.doorwayPoint.y)
+                .fill(isSelected ? lociAccent : kindColor.opacity(0.75))
+                .frame(width: isSelected ? 8 : 5.5, height: isSelected ? 8 : 5.5)
+                .position(doorPt)
                 .allowsHitTesting(false)
             
             Button(action: {
@@ -464,12 +660,16 @@ struct MTUIndoorMapView: View {
             }) {
                 ZStack {
                     RoundedRectangle(cornerRadius: isCompact ? 7 : 10, style: .continuous)
-                        .fill(isSelected ? lociAccent.opacity(0.20) : Color.white.opacity(0.95))
+                        .fill(
+                            isSelected
+                                ? (blueprintDarkMode ? lociAccent.opacity(0.35) : lociAccent.opacity(0.22))
+                                : (blueprintDarkMode ? Color(red: 0.14, green: 0.21, blue: 0.34).opacity(0.95) : Color.white.opacity(0.96))
+                        )
                         .overlay(
                             RoundedRectangle(cornerRadius: isCompact ? 7 : 10, style: .continuous)
-                                .stroke(isSelected ? lociAccent : kindColor.opacity(0.55), lineWidth: isSelected ? 2.4 : 1.2)
+                                .stroke(isSelected ? lociAccent : kindColor.opacity(0.65), lineWidth: isSelected ? 2.4 : 1.2)
                         )
-                        .shadow(color: isSelected ? lociAccent.opacity(0.28) : .black.opacity(0.03), radius: isSelected ? 6 : 2, y: 1)
+                        .shadow(color: isSelected ? lociAccent.opacity(0.32) : .black.opacity(0.04), radius: isSelected ? 6 : 2, y: 1)
                     
                     // Left color accent bar inside room card
                     HStack(spacing: 0) {
@@ -486,10 +686,10 @@ struct MTUIndoorMapView: View {
                         HStack(spacing: 4) {
                             Text(room.roomNumber.replacingOccurrences(of: "Rm ", with: ""))
                                 .font(.system(size: 10, weight: .heavy, design: .rounded))
-                                .foregroundColor(isSelected ? lociAccent : kindColor)
+                                .foregroundColor(isSelected ? (blueprintDarkMode ? .white : lociAccent) : kindColor)
                             Text(room.title)
                                 .font(.system(size: 9.5, weight: .semibold))
-                                .foregroundColor(.primary)
+                                .foregroundColor(blueprintDarkMode ? .white.opacity(0.92) : .primary)
                                 .lineLimit(1)
                         }
                         .padding(.leading, 8)
@@ -500,14 +700,14 @@ struct MTUIndoorMapView: View {
                             HStack(spacing: 3) {
                                 Image(systemName: isSelected ? "mappin.circle.fill" : room.kind.icon)
                                     .font(.system(size: 10, weight: .bold))
-                                    .foregroundColor(isSelected ? lociAccent : kindColor)
+                                    .foregroundColor(isSelected ? (blueprintDarkMode ? .white : lociAccent) : kindColor)
                                 Text(room.roomNumber)
                                     .font(.system(size: 11, weight: .heavy, design: .rounded))
-                                    .foregroundColor(isSelected ? lociAccent : .primary)
+                                    .foregroundColor(isSelected ? (blueprintDarkMode ? .white : lociAccent) : (blueprintDarkMode ? .white : .primary))
                             }
                             Text(room.title)
                                 .font(.system(size: 9.5, weight: .semibold))
-                                .foregroundColor(.primary.opacity(0.9))
+                                .foregroundColor(blueprintDarkMode ? .white.opacity(0.88) : .primary.opacity(0.9))
                                 .lineLimit(1)
                                 .padding(.horizontal, 6)
                             if roomH > 62 {
@@ -616,11 +816,11 @@ struct MTUIndoorMapView: View {
     
     // MARK: - 6. Floor Switcher Column
     private var floorSwitcherColumn: some View {
-        let isManyFloors = building.floors.count > 4
+        let isManyFloors = activeBuilding.floors.count > 4
         let btnSize: CGFloat = isManyFloors ? 34 : 42
         
         return VStack(spacing: isManyFloors ? 5 : 8) {
-            ForEach(building.floors.reversed()) { floor in
+            ForEach(activeBuilding.floors.reversed()) { floor in
                 let isSelected = (floor.levelCode == selectedFloorCode)
                 Button(action: {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
@@ -690,7 +890,7 @@ struct MTUIndoorMapView: View {
     
     // MARK: - 8. Bottom Room Inspector Card with Relative Reference & Turn-by-Turn Steps
     private func roomInspectorCard(for room: MTUFloorRoom) -> some View {
-        let routeInfo = currentFloor.routeSummary(from: activePortal, to: room, building: building)
+        let routeInfo = currentFloor.routeSummary(from: activePortal, to: room, building: activeBuilding)
         
         return VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .center) {
@@ -787,7 +987,7 @@ struct MTUIndoorMapView: View {
                                     Image(systemName: "person.circle.fill")
                                         .foregroundColor(lociAccent)
                                         .font(.caption2)
-                                    Text("\(person.name) (\(person.office?.replacingOccurrences(of: building.name + " ", with: "").replacingOccurrences(of: building.shortName + " ", with: "") ?? ""))")
+                                    Text("\(person.name) (\(person.office?.replacingOccurrences(of: activeBuilding.name + " ", with: "").replacingOccurrences(of: activeBuilding.shortName + " ", with: "") ?? ""))")
                                         .font(.system(size: 10, weight: .bold))
                                         .foregroundColor(.primary)
                                 }

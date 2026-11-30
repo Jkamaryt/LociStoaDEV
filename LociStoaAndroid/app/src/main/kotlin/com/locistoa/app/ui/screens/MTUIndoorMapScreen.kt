@@ -134,6 +134,7 @@ fun MTUIndoorMapScreen(
 
     var showAnimatedPath by remember { mutableStateOf(true) }
     var showTurnByTurnSteps by remember { mutableStateOf(false) }
+    var blueprintDarkMode by remember { mutableStateOf(false) }
 
     LaunchedEffect(building.id, initialFloorCode, initialRoom) {
         val startFloor = initialFloorCode ?: building.floors.lastOrNull()?.levelCode ?: "1F"
@@ -263,6 +264,19 @@ fun MTUIndoorMapScreen(
                         }
                     }
                     Surface(
+                        onClick = { blueprintDarkMode = !blueprintDarkMode },
+                        shape = CircleShape,
+                        color = if (blueprintDarkMode) Color(0xFF0E2B44) else Color.White.copy(alpha = 0.9f)
+                    ) {
+                        Text(
+                            text = if (blueprintDarkMode) "☀ Day" else "🌙 CAD",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (blueprintDarkMode) Color(0xFF00E5FF) else lociAccent,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Surface(
                         onClick = { showAnimatedPath = !showAnimatedPath },
                         shape = CircleShape,
                         color = if (showAnimatedPath) lociAccent else Color.White
@@ -385,8 +399,12 @@ fun MTUIndoorMapScreen(
                     label = "DashPhase"
                 )
 
-                // A. Architectural Blueprint Canvas (Shell, Wings, Corridors, Doorways & Animated Walking Path)
-                Canvas(modifier = Modifier.fillMaxSize()) {
+                // A. Architectural Blueprint Canvas (Shell, CAD Grid, Wings, Corridors, Doorways & Animated Walking Path)
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(if (blueprintDarkMode) Color(0xFF0B1320) else Color.Transparent)
+                ) {
                     // Outer Architectural Building Footprint Shell (centered at 0.46w, 0.50h, size 0.84w x 0.88h)
                     val shellW = wPx * 0.84f
                     val shellH = hPx * 0.88f
@@ -394,13 +412,38 @@ fun MTUIndoorMapScreen(
                     val shellTop = hPx * 0.50f - shellH / 2f
 
                     drawRoundRect(
-                        color = Color.White.copy(alpha = 0.65f),
+                        color = if (blueprintDarkMode) Color(0xFF132238) else Color.White.copy(alpha = 0.68f),
                         topLeft = Offset(shellLeft, shellTop),
                         size = Size(shellW, shellH),
                         cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx())
                     )
+
+                    // Fine Architectural CAD Grid inside Building Shell
+                    val gridStep = 22.dp.toPx()
+                    val gridColor = if (blueprintDarkMode) Color(0xFF00E5FF).copy(alpha = 0.08f) else Color(0xFF1A1A2E).copy(alpha = 0.045f)
+                    var gx = shellLeft + gridStep
+                    while (gx < shellLeft + shellW) {
+                        drawLine(
+                            color = gridColor,
+                            start = Offset(gx, shellTop),
+                            end = Offset(gx, shellTop + shellH),
+                            strokeWidth = 1f
+                        )
+                        gx += gridStep
+                    }
+                    var gy = shellTop + gridStep
+                    while (gy < shellTop + shellH) {
+                        drawLine(
+                            color = gridColor,
+                            start = Offset(shellLeft, gy),
+                            end = Offset(shellLeft + shellW, gy),
+                            strokeWidth = 1f
+                        )
+                        gy += gridStep
+                    }
+
                     drawRoundRect(
-                        color = Color(0xFF1A1A2E).copy(alpha = 0.30f),
+                        color = if (blueprintDarkMode) Color(0xFF00E5FF).copy(alpha = 0.45f) else Color(0xFF1A1A2E).copy(alpha = 0.32f),
                         topLeft = Offset(shellLeft, shellTop),
                         size = Size(shellW, shellH),
                         cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
@@ -408,10 +451,11 @@ fun MTUIndoorMapScreen(
                     )
 
                     // West Wing Background
+                    val wingFill = if (blueprintDarkMode) Color(0xFF1B2E4B).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.48f)
                     val westW = wPx * 0.26f
                     val westH = hPx * 0.82f
                     drawRoundRect(
-                        color = Color.White.copy(alpha = 0.48f),
+                        color = wingFill,
                         topLeft = Offset(wPx * 0.205f - westW / 2f, hPx * 0.50f - westH / 2f),
                         size = Size(westW, westH),
                         cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
@@ -421,14 +465,14 @@ fun MTUIndoorMapScreen(
                     val eastW = wPx * 0.28f
                     val eastH = hPx * 0.82f
                     drawRoundRect(
-                        color = Color.White.copy(alpha = 0.48f),
+                        color = wingFill,
                         topLeft = Offset(wPx * 0.725f - eastW / 2f, hPx * 0.50f - eastH / 2f),
                         size = Size(eastW, eastH),
                         cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
                     )
 
                     // Multi-Corridor Hallway Network
-                    val corridorColor = lociBackground.copy(alpha = 0.78f)
+                    val corridorColor = if (blueprintDarkMode) Color(0xFF0D1726) else lociBackground.copy(alpha = 0.78f)
 
                     // 1) West North-South Corridor
                     val westCorrW = wPx * 0.048f
@@ -481,13 +525,22 @@ fun MTUIndoorMapScreen(
                         )
                     }
 
-                    // Doorway Threshold Markers on Corridor Edge
+                    // Doorway Threshold Markers & Connector Ticks on Corridor Edge
                     currentFloor.rooms.forEach { room ->
                         val isSel = (selectedRoom?.id == room.id)
+                        val doorCenter = Offset(wPx * room.doorwayPoint.x, hPx * room.doorwayPoint.y)
+                        val roomCenter = Offset(wPx * room.rect.midX, hPx * room.rect.midY)
+                        drawLine(
+                            color = if (isSel) lociAccent.copy(alpha = 0.6f) else room.kind.color.copy(alpha = 0.28f),
+                            start = roomCenter,
+                            end = doorCenter,
+                            strokeWidth = if (isSel) 4f else 2f,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+                        )
                         drawCircle(
-                            color = if (isSel) lociAccent else room.kind.color.copy(alpha = 0.65f),
+                            color = if (isSel) lociAccent else room.kind.color.copy(alpha = 0.75f),
                             radius = (if (isSel) 4.dp else 2.5.dp).toPx(),
-                            center = Offset(wPx * room.doorwayPoint.x, hPx * room.doorwayPoint.y)
+                            center = doorCenter
                         )
                     }
 
@@ -700,13 +753,13 @@ fun MTUIndoorMapScreen(
                     }
                 }
 
-                // B. Interactive Rooms on Current Floor
+                // B. Interactive Rooms on Current Floor (with 3dp wall spacing separation)
                 currentFloor.rooms.forEach { room ->
                     val isSelected = (selectedRoom?.id == room.id)
-                    val roomW = wDp * room.rect.width
-                    val roomH = hDp * room.rect.height
-                    val leftX = wDp * room.rect.x
-                    val topY = hDp * room.rect.y
+                    val roomW = (wDp * room.rect.width - 3.dp).coerceAtLeast(22.dp)
+                    val roomH = (hDp * room.rect.height - 2.5.dp).coerceAtLeast(18.dp)
+                    val leftX = wDp * room.rect.x + 1.5.dp
+                    val topY = hDp * room.rect.y + 1.25.dp
                     val isCompact = (roomH < 42.dp)
                     val kindColor = room.kind.color
                     val cornerShape = RoundedCornerShape(if (isCompact) 7.dp else 10.dp)

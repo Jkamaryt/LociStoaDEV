@@ -1,6 +1,30 @@
 import SwiftUI
 import MapKit
 
+enum MTUMapVisualStyle: String, CaseIterable, Identifiable {
+    case hybridSatellite = "Satellite + Streets"
+    case flyover3D = "3D Satellite"
+    case streetVector = "Street Map"
+    
+    var id: String { rawValue }
+    
+    var icon: String {
+        switch self {
+        case .hybridSatellite: return "globe.americas.fill"
+        case .flyover3D: return "view.3d"
+        case .streetVector: return "map.fill"
+        }
+    }
+}
+
+struct MTUCampusZonePreset: Identifiable {
+    let id: String
+    let title: String
+    let center: CLLocationCoordinate2D
+    let latSpan: Double
+    let lonSpan: Double
+}
+
 struct MapView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var directoryVM = DirectoryViewModel()
@@ -17,6 +41,18 @@ struct MapView: View {
     @State private var winterSkywalkMode: Bool = false
     @State private var showActiveWalkingRoute: Bool = true
     @State private var showReferenceLandmarks: Bool = true
+    @State private var mapVisualStyle: MTUMapVisualStyle = .hybridSatellite
+    @State private var activeZoneId: String = "core"
+    
+    static let campusZones: [MTUCampusZonePreset] = [
+        MTUCampusZonePreset(id: "core", title: "Core Mall", center: CLLocationCoordinate2D(latitude: 47.118739, longitude: -88.547142), latSpan: 0.0034, lonSpan: 0.0046),
+        MTUCampusZonePreset(id: "eng", title: "North Eng Row", center: CLLocationCoordinate2D(latitude: 47.119450, longitude: -88.547100), latSpan: 0.0028, lonSpan: 0.0048),
+        MTUCampusZonePreset(id: "west", title: "West Admin & MUB", center: CLLocationCoordinate2D(latitude: 47.119500, longitude: -88.550400), latSpan: 0.0032, lonSpan: 0.0045),
+        MTUCampusZonePreset(id: "east", title: "East Arts & Dorms", center: CLLocationCoordinate2D(latitude: 47.117350, longitude: -88.542500), latSpan: 0.0038, lonSpan: 0.0054),
+        MTUCampusZonePreset(id: "water", title: "GLRC Waterfront", center: CLLocationCoordinate2D(latitude: 47.120645, longitude: -88.546432), latSpan: 0.0028, lonSpan: 0.0044),
+        MTUCampusZonePreset(id: "south", title: "South SDC & Forestry", center: CLLocationCoordinate2D(latitude: 47.113200, longitude: -88.547500), latSpan: 0.0068, lonSpan: 0.0085),
+        MTUCampusZonePreset(id: "all", title: "Full Campus", center: CLLocationCoordinate2D(latitude: 47.116800, longitude: -88.547500), latSpan: 0.0125, lonSpan: 0.0165)
+    ]
     
     // Indoor Floor Plan View State (rendered in-place to avoid nested sheet lockups)
     @State private var showingIndoorMap: Bool
@@ -290,7 +326,7 @@ struct MapView: View {
             }
             .padding(.horizontal, horizontalPad)
             
-            // 2. Horizontal Category Filter Pills (Gavin Chip Style)
+            // 2. Horizontal Category Filter Pills + Campus Zone Quick-Jump Strip
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(MTULocationCategory.allCases) { category in
@@ -312,7 +348,7 @@ struct MapView: View {
                                     .foregroundColor(isSelected ? .white : theme.ink)
                             }
                             .padding(.horizontal, 14)
-                            .frame(height: 40)
+                            .frame(height: 36)
                             .background(isSelected ? theme.ink : Color.white)
                             .clipShape(Capsule())
                             .overlay(
@@ -321,6 +357,52 @@ struct MapView: View {
                             )
                         }
                         .buttonStyle(LociPressButtonStyle())
+                    }
+                }
+                .padding(.horizontal, horizontalPad)
+            }
+            
+            // 2B. Campus Neighborhood / Zone Quick-Jump Strip
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(Self.campusZones) { zone in
+                        let isOn = activeZoneId == zone.id
+                        Button(action: {
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
+                                activeZoneId = zone.id
+                                let newReg = MKCoordinateRegion(
+                                    center: zone.center,
+                                    span: MKCoordinateSpan(latitudeDelta: zone.latSpan, longitudeDelta: zone.lonSpan)
+                                )
+                                region = newReg
+                                if mapVisualStyle == .flyover3D {
+                                    cameraPosition = .camera(
+                                        MapCamera(
+                                            centerCoordinate: zone.center,
+                                            distance: max(450, zone.latSpan * 115000),
+                                            heading: 12,
+                                            pitch: 50
+                                        )
+                                    )
+                                } else {
+                                    cameraPosition = .region(newReg)
+                                }
+                            }
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "location.north.line.fill")
+                                    .font(.system(size: 9, weight: .bold))
+                                Text(zone.title)
+                                    .font(LociFont.sans(11.5, weight: .bold))
+                            }
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 5)
+                            .background(isOn ? theme.accent : theme.tint)
+                            .foregroundColor(isOn ? .white : theme.ink)
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(isOn ? theme.accent : theme.line, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, horizontalPad)
@@ -426,21 +508,26 @@ struct MapView: View {
                     
                     // C. Spatial Reference Landmarks & Shuttle Stops
                     if showReferenceLandmarks {
+                        let compactLandmarks = region.span.latitudeDelta > 0.0065
                         ForEach(MTUCampusData.campusLandmarks) { landmark in
                             Annotation(landmark.name, coordinate: landmark.coordinate) {
                                 HStack(spacing: 4) {
                                     Image(systemName: landmark.icon)
                                         .font(.system(size: 9, weight: .bold))
                                         .foregroundColor(.orange)
-                                    Text(landmark.name)
-                                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                                        .foregroundColor(.primary.opacity(0.85))
+                                    if !compactLandmarks {
+                                        Text(landmark.name)
+                                            .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                            .foregroundColor(Color.black.opacity(0.88))
+                                            .lineLimit(1)
+                                    }
                                 }
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 3)
-                                .background(Color.white.opacity(0.88))
+                                .padding(.horizontal, compactLandmarks ? 5 : 7)
+                                .padding(.vertical, 3.5)
+                                .background(Color.white.opacity(0.93))
                                 .clipShape(Capsule())
-                                .overlay(Capsule().stroke(Color.orange.opacity(0.45), lineWidth: 1))
+                                .overlay(Capsule().stroke(Color.orange.opacity(0.6), lineWidth: 1))
+                                .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
                             }
                             .annotationTitles(.hidden)
                         }
@@ -457,15 +544,16 @@ struct MapView: View {
                                 }
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2.5)
-                                .background(Color.white.opacity(0.92))
+                                .background(Color.white.opacity(0.94))
                                 .clipShape(Capsule())
-                                .overlay(Capsule().stroke(Color.blue.opacity(0.4), lineWidth: 1))
+                                .overlay(Capsule().stroke(Color.blue.opacity(0.45), lineWidth: 1))
                             }
                             .annotationTitles(.hidden)
                         }
                     }
                     
                     // D. Differentiated Campus Building Pins with Building # and Category Color
+                    let isWideZoom = region.span.latitudeDelta > 0.0060
                     ForEach(filteredBuildings) { building in
                         Annotation(building.shortName, coordinate: building.coordinate) {
                             let isSelected = (selectedBuilding.id == building.id)
@@ -483,9 +571,11 @@ struct MapView: View {
                                             .foregroundColor(isSelected ? .white : catColor)
                                             .clipShape(Capsule())
                                         
-                                        Text(building.shortName)
-                                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                                            .foregroundColor(isSelected ? .white : theme.ink)
+                                        if !isWideZoom || isSelected {
+                                            Text(building.shortName)
+                                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                                .foregroundColor(isSelected ? .white : theme.ink)
+                                        }
                                         
                                         if building.hasSkywalkAccess && winterSkywalkMode {
                                             Image(systemName: "snowflake")
@@ -493,28 +583,29 @@ struct MapView: View {
                                                 .foregroundColor(isSelected ? .white : .cyan)
                                         }
                                     }
-                                    .padding(.horizontal, 8)
+                                    .padding(.horizontal, (!isWideZoom || isSelected) ? 8 : 5)
                                     .padding(.vertical, 4)
-                                    .background(isSelected ? theme.ink : Color.white)
+                                    .background(isSelected ? theme.ink : Color.white.opacity(0.96))
                                     .clipShape(Capsule())
                                     .overlay(
                                         Capsule()
-                                            .stroke(isSelected ? Color.white : catColor.opacity(0.55), lineWidth: isSelected ? 1.5 : 1)
+                                            .stroke(isSelected ? Color.white : catColor.opacity(0.65), lineWidth: isSelected ? 1.5 : 1)
                                     )
-                                    .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+                                    .shadow(color: .black.opacity(0.22), radius: 4, y: 2)
                                     
                                     Image(systemName: "arrowtriangle.down.fill")
                                         .font(.system(size: 8))
                                         .foregroundColor(isSelected ? theme.ink : catColor)
                                         .offset(y: -2)
                                 }
-                                .scaleEffect(isSelected ? 1.08 : 1.0)
+                                .scaleEffect(isSelected ? 1.10 : 1.0)
                             }
                             .buttonStyle(.plain)
                         }
                         .annotationTitles(.hidden)
                     }
                 }
+                .mapStyle(currentMapKitStyle)
                 .onMapCameraChange { context in
                     region = context.region
                 }
@@ -524,9 +615,33 @@ struct MapView: View {
                         .stroke(winterSkywalkMode ? theme.accent : theme.strong, lineWidth: winterSkywalkMode ? 2.5 : 1)
                 )
                 
-                // Top Floating Map Controls (Reference Landmarks Toggle + Shuttle Pill)
+                // Top & Bottom Floating Map Controls (Satellite Switcher, Directional Compass, Landmarks & Zoom)
                 VStack {
-                    HStack {
+                    HStack(spacing: 6) {
+                        Button(action: {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                let allCases = MTUMapVisualStyle.allCases
+                                let curIdx = allCases.firstIndex(of: mapVisualStyle) ?? 0
+                                let nextStyle = allCases[(curIdx + 1) % allCases.count]
+                                mapVisualStyle = nextStyle
+                                applyCameraForVisualStyle(nextStyle)
+                            }
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: mapVisualStyle.icon)
+                                    .font(.caption2)
+                                Text(mapVisualStyle.rawValue)
+                                    .font(LociFont.sans(11, weight: .bold))
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.white.opacity(0.95))
+                            .foregroundColor(theme.accent)
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(theme.line, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        
                         Button(action: {
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 showReferenceLandmarks.toggle()
@@ -535,10 +650,10 @@ struct MapView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: showReferenceLandmarks ? "eye.fill" : "eye.slash")
                                     .font(.caption2)
-                                Text(showReferenceLandmarks ? "Landmarks On" : "Landmarks Off")
-                                    .font(LociFont.sans(11.5, weight: .bold))
+                                Text(showReferenceLandmarks ? "16 Landmarks" : "Landmarks Off")
+                                    .font(LociFont.sans(11, weight: .bold))
                             }
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 6)
                             .background(Color.white.opacity(0.95))
                             .foregroundColor(theme.ink)
@@ -549,14 +664,12 @@ struct MapView: View {
                         
                         Spacer()
                         
-                        HStack(spacing: 5) {
-                            Text("Husky Shuttle • 2m")
-                                .font(LociFont.sans(11.5, weight: .bold))
+                        HStack(spacing: 4) {
+                            Text("N ↑ Portage Lake")
+                                .font(LociFont.sans(10.5, weight: .bold))
                                 .foregroundColor(theme.ink)
-                            Text("🚌")
-                                .font(.caption2)
                         }
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 9)
                         .padding(.vertical, 6)
                         .background(Color.white.opacity(0.95))
                         .clipShape(Capsule())
@@ -689,6 +802,16 @@ struct MapView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 
+                // 4-Direction Atmospheric Campus Neighbor Strip
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        directionalNeighborChip(dir: "N ↑", label: selectedBuilding.northReference)
+                        directionalNeighborChip(dir: "S ↓", label: selectedBuilding.southReference)
+                        directionalNeighborChip(dir: "W ←", label: selectedBuilding.westReference)
+                        directionalNeighborChip(dir: "E →", label: selectedBuilding.eastReference)
+                    }
+                }
+                
                 // Action Row: Open Indoor Floor Plan & Route + Apple Maps
                 HStack(spacing: 8) {
                     Button(action: {
@@ -742,6 +865,49 @@ struct MapView: View {
     }
     
     // MARK: - Map Helpers
+    private var currentMapKitStyle: MapStyle {
+        switch mapVisualStyle {
+        case .hybridSatellite:
+            return .hybrid(elevation: .realistic)
+        case .flyover3D:
+            return .hybrid(elevation: .realistic)
+        case .streetVector:
+            return .standard(elevation: .realistic)
+        }
+    }
+    
+    private func applyCameraForVisualStyle(_ style: MTUMapVisualStyle) {
+        if style == .flyover3D {
+            cameraPosition = .camera(
+                MapCamera(
+                    centerCoordinate: region.center,
+                    distance: max(350, min(1400, region.span.latitudeDelta * 145000)),
+                    heading: 12,
+                    pitch: 54
+                )
+            )
+        } else {
+            cameraPosition = .region(region)
+        }
+    }
+    
+    private func directionalNeighborChip(dir: String, label: String) -> some View {
+        HStack(spacing: 4) {
+            Text(dir)
+                .font(LociFont.sans(10.5, weight: .bold))
+                .foregroundColor(theme.accent)
+            Text(label)
+                .font(LociFont.sans(11, weight: .semibold))
+                .foregroundColor(theme.ink)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(theme.tint.opacity(0.75))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(theme.line, lineWidth: 1))
+    }
+    
     private func closeSheet() {
         if let onClose {
             onClose()
@@ -766,23 +932,34 @@ struct MapView: View {
             showActiveWalkingRoute = true
             let newRegion = MKCoordinateRegion(
                 center: building.coordinate,
-                span: MKCoordinateSpan(latitudeDelta: 0.0028, longitudeDelta: 0.0038)
+                span: MKCoordinateSpan(latitudeDelta: 0.0024, longitudeDelta: 0.0032)
             )
             region = newRegion
-            cameraPosition = .region(newRegion)
+            if mapVisualStyle == .flyover3D {
+                cameraPosition = .camera(
+                    MapCamera(
+                        centerCoordinate: building.coordinate,
+                        distance: 420,
+                        heading: 12,
+                        pitch: 54
+                    )
+                )
+            } else {
+                cameraPosition = .region(newRegion)
+            }
         }
     }
     
     private func zoomMap(factor: Double) {
         withAnimation(.easeInOut(duration: 0.25)) {
-            let newLat = max(0.001, min(0.025, region.span.latitudeDelta * factor))
-            let newLon = max(0.001, min(0.025, region.span.longitudeDelta * factor))
+            let newLat = max(0.0008, min(0.025, region.span.latitudeDelta * factor))
+            let newLon = max(0.0008, min(0.025, region.span.longitudeDelta * factor))
             let newRegion = MKCoordinateRegion(
                 center: region.center,
                 span: MKCoordinateSpan(latitudeDelta: newLat, longitudeDelta: newLon)
             )
             region = newRegion
-            cameraPosition = .region(newRegion)
+            applyCameraForVisualStyle(mapVisualStyle)
         }
     }
     
