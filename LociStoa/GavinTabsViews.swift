@@ -800,6 +800,12 @@ struct GavinPeopleTabView: View {
                 } else {
                     helpOfficeListSubView
                 }
+            case .centers:
+                if store.learningCenterId != nil {
+                    learningCenterDetailSubView
+                } else {
+                    learningCentersListSubView
+                }
             case .orgs:
                 if store.org != nil {
                     orgDetailSubView
@@ -1417,6 +1423,241 @@ struct GavinPeopleTabView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
                     .buttonStyle(LociPressButtonStyle())
+                }
+            }
+        )
+    }
+    
+    // MARK: Learning Centers List Sub-view (18 Official MTU Learning Centers)
+    private var learningCentersListSubView: some View {
+        let items = store.filteredLearningCenters
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                LociIcon(kind: .search, size: 20, lineWidth: 2, color: theme.ink)
+                TextField("Course code (CS, MA, CH), center, or building", text: $store.centerQuery)
+                    .font(LociFont.sans(16))
+                    .foregroundColor(theme.ink)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 52)
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(theme.strong, lineWidth: 1.5)
+            )
+            
+            if !items.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.center.id) { idx, entry in
+                        let c = entry.center
+                        VStack(alignment: .leading, spacing: 0) {
+                            if entry.showHead {
+                                Text(c.category.uppercased())
+                                    .font(LociFont.sans(11.5, weight: .bold))
+                                    .tracking(0.9)
+                                    .foregroundColor(theme.sub)
+                                    .padding(.top, idx == 0 ? 12 : 18)
+                                    .padding(.bottom, 6)
+                            } else {
+                                Rectangle().fill(theme.rule).frame(height: 1)
+                            }
+                            
+                            Button(action: {
+                                withAnimation(.easeOut(duration: 0.2)) {
+                                    store.learningCenterId = c.id
+                                }
+                            }) {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack(spacing: 6) {
+                                            Text(c.name)
+                                                .font(LociFont.sans(15, weight: .bold))
+                                                .foregroundColor(theme.ink)
+                                                .multilineTextAlignment(.leading)
+                                            if !c.subjectCodes.isEmpty {
+                                                Text(c.subjectCodes.joined(separator: "·"))
+                                                    .font(LociFont.sans(10.5, weight: .bold))
+                                                    .padding(.horizontal, 6)
+                                                    .padding(.vertical, 2)
+                                                    .background(theme.tint)
+                                                    .foregroundColor(theme.accent)
+                                                    .clipShape(Capsule())
+                                            }
+                                        }
+                                        Text("\(c.building)\(c.room.isEmpty ? "" : " · Rm \(c.room)")")
+                                            .font(LociFont.sans(12.5, weight: .semibold))
+                                            .foregroundColor(theme.accent)
+                                            .lineLimit(1)
+                                        Text(c.hours)
+                                            .font(LociFont.sans(12))
+                                            .foregroundColor(theme.sub)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                    LociIcon(kind: .chevronRight, size: 18, lineWidth: 2.2, color: theme.sub)
+                                }
+                                .padding(.vertical, 8)
+                                .frame(minHeight: 68)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+                .padding(.horizontal, 14)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .stroke(theme.line, lineWidth: 1)
+                )
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("No learning center matches")
+                        .font(LociFont.display(19, weight: .bold))
+                        .foregroundColor(theme.ink)
+                    Text("Try searching a subject code like CS, MA, CH, PH, ME, or EE.")
+                        .font(LociFont.sans(14))
+                        .foregroundColor(theme.sub)
+                }
+                .padding(.vertical, 22)
+                .padding(.horizontal, 20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .stroke(theme.line, lineWidth: 1)
+                )
+            }
+        }
+    }
+    
+    // MARK: Learning Center Detail Sub-view
+    private var learningCenterDetailSubView: some View {
+        guard let cur = store.currentLearningCenter else { return AnyView(EmptyView()) }
+        var rows: [(label: String, value: String)] = [
+            ("Location", "\(cur.building)\(cur.room.isEmpty ? "" : " • Rm \(cur.room)")"),
+            ("Hours", cur.hours)
+        ]
+        if !cur.howToGetHelp.isEmpty { rows.append(("How to get help", cur.howToGetHelp)) }
+        if !cur.contact.isEmpty { rows.append(("Coordinator", cur.contact)) }
+        if !cur.phone.isEmpty { rows.append(("Phone", cur.phone)) }
+        if !cur.email.isEmpty { rows.append(("Email", cur.email)) }
+        
+        return AnyView(
+            VStack(alignment: .leading, spacing: 10) {
+                Button(action: {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        store.learningCenterId = nil
+                    }
+                }) {
+                    HStack(spacing: 4) {
+                        LociIcon(kind: .chevronLeft, size: 18, lineWidth: 2.4, color: theme.ink)
+                        Text("All learning centers")
+                            .font(LociFont.sans(14, weight: .bold))
+                            .foregroundColor(theme.ink)
+                    }
+                    .frame(height: 44)
+                }
+                .buttonStyle(.plain)
+                
+                Text(cur.category.uppercased())
+                    .font(LociFont.sans(12, weight: .bold))
+                    .tracking(0.96)
+                    .foregroundColor(theme.sub)
+                
+                Text(cur.name)
+                    .font(LociFont.display(24, weight: .heavy))
+                    .foregroundColor(theme.ink)
+                
+                Text(cur.subjectsCovered)
+                    .font(LociFont.sans(15, weight: .medium))
+                    .foregroundColor(theme.ink)
+                
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { idx, row in
+                        VStack(spacing: 0) {
+                            if idx > 0 {
+                                Rectangle().fill(theme.rule).frame(height: 1)
+                            }
+                            HStack(alignment: .center, spacing: 16) {
+                                Text(row.label)
+                                    .font(LociFont.sans(13.5))
+                                    .foregroundColor(theme.sub)
+                                Spacer()
+                                Text(row.value)
+                                    .font(LociFont.sans(14, weight: .semibold))
+                                    .foregroundColor(theme.ink)
+                                    .multilineTextAlignment(.trailing)
+                            }
+                            .padding(.vertical, 8)
+                            .frame(minHeight: 50)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .stroke(theme.line, lineWidth: 1)
+                )
+                
+                if !cur.notes.isEmpty {
+                    Text(cur.notes)
+                        .font(LociFont.sans(13))
+                        .foregroundColor(theme.sub)
+                }
+                
+                Button(action: {
+                    store.locateLearningCenterOnMap(cur)
+                }) {
+                    HStack {
+                        LociIcon(kind: .mapPin, size: 16, lineWidth: 2.2, color: .white)
+                        Text("Locate on Map & Indoor Floor Plan")
+                            .font(LociFont.sans(15, weight: .bold))
+                    }
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 52)
+                    .background(theme.accent)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+                .buttonStyle(LociPressButtonStyle())
+                
+                if !cur.bookingUrl.isEmpty, let url = URL(string: cur.bookingUrl) {
+                    Link(destination: url) {
+                        HStack {
+                            Text("Book Appointment")
+                                .font(LociFont.sans(15, weight: .bold))
+                                .foregroundColor(theme.ink)
+                            Spacer()
+                            LociIcon(kind: .externalArrow, size: 18, lineWidth: 2.2, color: theme.ink)
+                        }
+                        .padding(.horizontal, 18)
+                        .frame(height: 52)
+                        .background(theme.tint)
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                }
+                
+                if !cur.website.isEmpty, let url = URL(string: cur.website) {
+                    Link(destination: url) {
+                        HStack {
+                            Text("Open Center Website")
+                                .font(LociFont.sans(15, weight: .bold))
+                                .foregroundColor(theme.ink)
+                            Spacer()
+                            LociIcon(kind: .externalArrow, size: 18, lineWidth: 2.2, color: theme.ink)
+                        }
+                        .padding(.horizontal, 18)
+                        .frame(height: 52)
+                        .background(theme.tint)
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
                 }
             }
         )

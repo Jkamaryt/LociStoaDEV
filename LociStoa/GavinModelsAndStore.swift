@@ -41,6 +41,7 @@ enum GavinTab: String, CaseIterable, Identifiable {
 enum GavinPeopleSubView: String, CaseIterable, Identifiable {
     case dir = "dir"
     case help = "help"
+    case centers = "centers"
     case depts = "depts"
     case orgs = "orgs"
     
@@ -50,6 +51,7 @@ enum GavinPeopleSubView: String, CaseIterable, Identifiable {
         switch self {
         case .dir: return "Directory"
         case .help: return "Get help"
+        case .centers: return "Learning Centers"
         case .depts: return "Departments"
         case .orgs: return "Student orgs"
         }
@@ -244,6 +246,31 @@ private struct GavinSavedState: Codable {
     var tasks: [GavinTaskItem]?
 }
 
+struct GavinLearningCenter: Identifiable, Codable, Hashable {
+    let id: String
+    let name: String
+    let category: String
+    let subjectsCovered: String
+    let building: String
+    let room: String
+    let hours: String
+    let howToGetHelp: String
+    let contact: String
+    let email: String
+    let phone: String
+    let bookingUrl: String
+    let term: String
+    let website: String
+    let notes: String
+    let subjectCodes: [String]
+    let mapBuildingId: String
+    
+    var hay: String {
+        let codes = subjectCodes.joined(separator: " ")
+        return "\(name) \(category) \(subjectsCovered) \(building) \(room) \(codes)".lowercased()
+    }
+}
+
 // MARK: - Raw JSON Bundle Container
 private struct GavinRawBundle: Decodable {
     let P: [[GavinJSONValue]]
@@ -251,6 +278,7 @@ private struct GavinRawBundle: Decodable {
     let O: [[String]]
     let F: [GavinOffice]
     let S: [[String]]
+    let L: [GavinLearningCenter]?
 }
 
 private enum GavinJSONValue: Decodable {
@@ -292,6 +320,7 @@ final class LociStoaStore: ObservableObject {
     let orgs: [GavinOrg]
     let orgCatNames: [String]
     let subjects: [GavinSubject]
+    let learningCenters: [GavinLearningCenter]
     
     // Original LociStoa ViewModels & State
     @Published var isLoggedIn: Bool = false
@@ -329,6 +358,8 @@ final class LociStoaStore: ObservableObject {
     @Published var deptQuery: String = ""
     @Published var office: String? = nil
     @Published var helpQuery: String = ""
+    @Published var learningCenterId: String? = nil
+    @Published var centerQuery: String = ""
     @Published var org: Int? = nil
     @Published var orgQuery: String = ""
     @Published var orgCat: String = "All"
@@ -557,6 +588,7 @@ final class LociStoaStore: ObservableObject {
             }
             self.orgs = parsedOrgs
             self.orgCatNames = catSet.sorted()
+            self.learningCenters = raw.L ?? []
         } else {
             self.people = []
             self.depts = []
@@ -565,6 +597,7 @@ final class LociStoaStore: ObservableObject {
             self.orgs = []
             self.orgCatNames = []
             self.subjects = []
+            self.learningCenters = []
         }
         
         // Restore persisted state from UserDefaults
@@ -686,6 +719,7 @@ final class LociStoaStore: ObservableObject {
             if resetPeopleSelection {
                 self.dept = nil
                 self.office = nil
+                self.learningCenterId = nil
                 self.org = nil
             }
             if let pv { self.pv = pv }
@@ -1156,6 +1190,34 @@ final class LociStoaStore: ObservableObject {
         return offices.first(where: { $0.id == office })
     }
     
+    // Learning Centers Filtering
+    var filteredLearningCenters: [(center: GavinLearningCenter, showHead: Bool)] {
+        let cq = centerQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let matches = learningCenters.filter { cq.isEmpty || $0.hay.contains(cq) }
+        return matches.enumerated().map { idx, c in
+            let first = (idx == 0) || (matches[idx - 1].category != c.category)
+            return (c, first)
+        }
+    }
+    
+    var currentLearningCenter: GavinLearningCenter? {
+        guard let learningCenterId else { return nil }
+        return learningCenters.first(where: { $0.id == learningCenterId })
+    }
+    
+    func locateLearningCenterOnMap(_ center: GavinLearningCenter) {
+        let contact = Contact(
+            id: "lc-\(center.id)",
+            name: center.name,
+            role: center.hours,
+            department: center.subjectsCovered,
+            email: center.email,
+            phone: center.phone,
+            office: "\(center.building) \(center.room)"
+        )
+        locateContactOnInteractiveMap(contact)
+    }
+    
     // Student Orgs Filtering
     var filteredOrgs: [GavinOrg] {
         let oq = orgQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -1255,6 +1317,12 @@ final class LociStoaStore: ObservableObject {
         return Array(offices.filter { $0.hay.contains(q) }.prefix(4))
     }
     
+    var searchCenterHits: [GavinLearningCenter] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return [] }
+        return Array(learningCenters.filter { $0.hay.contains(q) }.prefix(4))
+    }
+    
     var searchPeopleHits: [GavinPerson] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !q.isEmpty else { return [] }
@@ -1278,6 +1346,7 @@ final class LociStoaStore: ObservableObject {
         guard !q.isEmpty else { return false }
         return searchLingoHits.isEmpty
             && searchOfficeHits.isEmpty
+            && searchCenterHits.isEmpty
             && searchPeopleHits.isEmpty
             && searchOrgHits.isEmpty
             && searchToolHits.isEmpty

@@ -1388,7 +1388,7 @@ object MTUCampusData {
                         MTUFloorRoom(id = "fisher-135", roomNumber = "Rm 135", title = "Fisher 135 Lecture Auditorium", subtitle = "Campus Largest 480-Seat Lecture Hall & Film Board Theater", roleBadge = "Classroom", officeHours = "Lectures 8:00 AM – 5:00 PM • Movies Fri/Sat", phone = "906-487-2086", email = "physics@mtu.edu", rect = NormalizedRect(0.08f, 0.14f, 0.25f, 0.34f), doorwayPoint = NormalizedPoint(0.33f, 0.31f)),
                         MTUFloorRoom(id = "fisher-138", roomNumber = "Rm 138", title = "Fisher 138 Lecture Hall", subtitle = "Large Tiered STEM Lecture Hall • Fisher 1F", roleBadge = "Classroom", officeHours = "Lectures 8:00 AM – 5:00 PM", phone = "906-487-2086", email = "physics@mtu.edu", rect = NormalizedRect(0.08f, 0.52f, 0.25f, 0.28f), doorwayPoint = NormalizedPoint(0.33f, 0.66f)),
                         MTUFloorRoom(id = "fisher-118", roomNumber = "Rm 118", title = "Physics Department Main Office", subtitle = "Dr. Ravindra Pandey (Chair) & Advising • Fisher 118", roleBadge = "Physics Dept", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2086", email = "physics@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.30f), doorwayPoint = NormalizedPoint(0.59f, 0.31f)),
-                        MTUFloorRoom(id = "fisher-101", roomNumber = "Rm 101", title = "Physics Learning Center (PLC)", subtitle = "Walk-in Introductory Physics Coaching • Fisher 1F", roleBadge = "Learning Center", officeHours = "Open 10:00 AM – 5:00 PM", phone = "906-487-2086", email = "physics@mtu.edu", rect = NormalizedRect(0.59f, 0.50f, 0.27f, 0.28f), doorwayPoint = NormalizedPoint(0.59f, 0.64f))
+                        MTUFloorRoom(id = "fisher-101", roomNumber = "Rm 128", title = "Physics Learning Center (PLC)", subtitle = "Walk-in Introductory Physics Coaching • Fisher 128", roleBadge = "Learning Center", officeHours = "Sun 7–9 PM; Mon–Thu 12–9 PM; Fri 11–3 PM", phone = "906-487-2086", email = "physics@mtu.edu", rect = NormalizedRect(0.59f, 0.50f, 0.27f, 0.28f), doorwayPoint = NormalizedPoint(0.59f, 0.64f))
                     )
                 ),
                 MTUFloorLevel(
@@ -1397,7 +1397,7 @@ object MTUCampusData {
                     elevatorPoint = NormalizedPoint(0.45f, 0.78f),
                     hallwaySpineX = 0.56f,
                     rooms = listOf(
-                        MTUFloorRoom(id = "fisher-205", roomNumber = "Rm 205", title = "Math Learning Center (MLC)", subtitle = "Calculus, Linear Algebra & Diff Eq Walk-in Tutoring • Fisher 205", roleBadge = "Learning Center", officeHours = "Open Now • 10:00 AM – 6:00 PM", phone = "906-487-2068", email = "mlc@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
+                        MTUFloorRoom(id = "fisher-205", roomNumber = "Rm 234", title = "Math Learning Center (MLC)", subtitle = "Calculus, Linear Algebra & Diff Eq Walk-in Tutoring • Fisher 234", roleBadge = "Learning Center", officeHours = "Mon–Thu 10 AM–9 PM; Fri 10–5; Sun 6–9", phone = "906-487-2068", email = "mlc@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
                         MTUFloorRoom(id = "fisher-230", roomNumber = "Skywalk", title = "Fisher ↔ Rekhi 2nd-Floor Glass Skywalk", subtitle = "Heated Indoor Connector Bridge to Rekhi Hall 2F", roleBadge = "Winter Route", officeHours = "Open 24 Hours", phone = "906-487-2068", email = "mathdept@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.28f), doorwayPoint = NormalizedPoint(0.33f, 0.32f))
                     )
                 ),
@@ -1498,7 +1498,7 @@ object MTUCampusData {
                     hallwaySpineX = 0.56f,
                     rooms = listOf(
                         MTUFloorRoom(id = "meem-204", roomNumber = "Rm 204", title = "Mechanical & Aerospace Engineering Main Office", subtitle = "Dr. Jason Blough (Chair) & MAE Advising • ME-EM 204", roleBadge = "MAE Dept & Advising", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2551", email = "mae@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
-                        MTUFloorRoom(id = "meem-215", roomNumber = "Rm 215", title = "ME Learning Center (MELC)", subtitle = "Statics, Mechanics of Materials & Dynamics Coaching • ME-EM 2F", roleBadge = "Learning Center", officeHours = "Open 10:00 AM – 5:00 PM", phone = "906-487-2551", email = "mae@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                        MTUFloorRoom(id = "meem-215", roomNumber = "Rm 203", title = "ME Learning Center (MELC)", subtitle = "Statics, Mechanics of Materials & Dynamics Coaching • ME-EM 203", roleBadge = "Learning Center", officeHours = "Mon–Wed 10 AM–4 PM; Thu 1–4 PM", phone = "906-487-2551", email = "mae@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
                     )
                 )
             )
@@ -1543,7 +1543,7 @@ object MTUCampusData {
                     hallwaySpineX = 0.56f,
                     rooms = listOf(
                         MTUFloorRoom(id = "dow-740", roomNumber = "Rm 740", title = "Biological Sciences Main Office & Pre-Health", subtitle = "Dr. Casey Huckins (Chair) & Biology Advising • Dow 740", roleBadge = "Biology Dept Hub", officeHours = "Open Now • 8:00 AM – 4:30 PM", phone = "906-487-2025", email = "biosci@mtu.edu", rect = NormalizedRect(0.59f, 0.16f, 0.27f, 0.32f), doorwayPoint = NormalizedPoint(0.59f, 0.32f)),
-                        MTUFloorRoom(id = "dow-710", roomNumber = "Rm 710", title = "Biological Sciences Learning Center (BLC)", subtitle = "Intro Biology, Anatomy & Microbiology Coaching • Dow 7F", roleBadge = "Learning Center", officeHours = "Open 10:00 AM – 5:00 PM", phone = "906-487-2025", email = "biosci@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
+                        MTUFloorRoom(id = "dow-710", roomNumber = "Rm 744", title = "Biological Sciences Learning Center (BLC)", subtitle = "Intro Biology, Anatomy & Microbiology Coaching • Dow 744", roleBadge = "Learning Center", officeHours = "Mon–Thu 11 AM–9 PM; Fri 11–3; Sun 7–9", phone = "906-487-2025", email = "biosci@mtu.edu", rect = NormalizedRect(0.08f, 0.18f, 0.25f, 0.30f), doorwayPoint = NormalizedPoint(0.33f, 0.33f))
                     )
                 )
             )

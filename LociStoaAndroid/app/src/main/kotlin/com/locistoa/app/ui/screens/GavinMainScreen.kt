@@ -1338,6 +1338,217 @@ private fun GavinPeopleTab(
                 }
             }
 
+            GavinPeopleSubView.CENTERS -> {
+                val curCenter = store.currentLearningCenter
+                if (curCenter != null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        TextButton(onClick = { store.learningCenterId = null }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = accent)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("All learning centers", color = accent, fontWeight = FontWeight.Bold)
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, line),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(curCenter.category.uppercase(), color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(curCenter.name, color = ink, fontSize = 21.sp, fontFamily = GavinDisplayFontFamily, fontWeight = FontWeight.Black)
+                                Text(curCenter.subjectsCovered, color = sub, fontSize = 13.sp)
+
+                                HorizontalDivider(color = LociBrandState.rule, modifier = Modifier.padding(vertical = 4.dp))
+
+                                val locStr = if (curCenter.room.isNotBlank()) "${curCenter.building} • Rm ${curCenter.room}" else curCenter.building
+                                GavinDetailActionRow("Location", "$locStr · Locate on Map") {
+                                    onLocateContactOnMap(
+                                        Contact(
+                                            id = "lc-${curCenter.id}",
+                                            name = curCenter.name,
+                                            role = curCenter.hours,
+                                            department = curCenter.subjectsCovered,
+                                            email = curCenter.email,
+                                            phone = curCenter.phone,
+                                            office = "${curCenter.building} ${curCenter.room}"
+                                        )
+                                    )
+                                }
+                                GavinDetailActionRow("Hours", curCenter.hours, onClick = null)
+                                if (curCenter.howToGetHelp.isNotBlank()) {
+                                    GavinDetailActionRow("How to get help", curCenter.howToGetHelp, onClick = null)
+                                }
+                                if (curCenter.contact.isNotBlank()) {
+                                    GavinDetailActionRow("Coordinator", curCenter.contact, onClick = null)
+                                }
+                                if (curCenter.phone.isNotBlank()) {
+                                    GavinDetailActionRow("Phone", curCenter.phone) {
+                                        try {
+                                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${curCenter.phone}")))
+                                        } catch (_: Exception) {}
+                                    }
+                                }
+                                if (curCenter.email.isNotBlank()) {
+                                    GavinDetailActionRow("Email", curCenter.email) {
+                                        try {
+                                            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${curCenter.email}")))
+                                        } catch (_: Exception) {}
+                                    }
+                                }
+                            }
+                        }
+
+                        if (curCenter.notes.isNotBlank()) {
+                            Text(curCenter.notes, color = sub, fontSize = 12.5.sp)
+                        }
+
+                        Surface(
+                            onClick = {
+                                onLocateContactOnMap(
+                                    Contact(
+                                        id = "lc-${curCenter.id}",
+                                        name = curCenter.name,
+                                        role = curCenter.hours,
+                                        department = curCenter.subjectsCovered,
+                                        email = curCenter.email,
+                                        phone = curCenter.phone,
+                                        office = "${curCenter.building} ${curCenter.room}"
+                                    )
+                                )
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = accent,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 14.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("Locate on Map & Indoor Floor Plan", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 14.sp)
+                            }
+                        }
+
+                        if (curCenter.bookingUrl.isNotBlank()) {
+                            Surface(
+                                onClick = {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(curCenter.bookingUrl)))
+                                    } catch (_: Exception) {}
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = tint,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, line),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 13.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("Book Appointment", fontWeight = FontWeight.Bold, color = accent, fontSize = 14.sp)
+                                }
+                            }
+                        }
+
+                        if (curCenter.website.isNotBlank()) {
+                            Surface(
+                                onClick = {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(curCenter.website)))
+                                    } catch (_: Exception) {}
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, line),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 13.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("Open Center Website", fontWeight = FontWeight.Bold, color = ink, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Learning Centers",
+                        color = ink,
+                        fontSize = 22.sp,
+                        fontFamily = GavinDisplayFontFamily,
+                        fontWeight = FontWeight.Black
+                    )
+                    GavinSearchField(
+                        value = store.centerQuery,
+                        onValueChange = { store.centerQuery = it },
+                        placeholder = "Course code (CS, MA, CH), center, or building…"
+                    )
+                    val centers = store.filteredLearningCenters
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp)
+                    ) {
+                        items(centers, key = { it.first.id }) { (center, showHead) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (showHead) {
+                                    Text(
+                                        text = center.category.uppercase(),
+                                        color = sub,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(top = 6.dp, start = 4.dp)
+                                    )
+                                }
+                                Surface(
+                                    onClick = { store.learningCenterId = center.id },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color.White,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, line),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(center.name, color = ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                                if (center.subjectCodes.isNotEmpty()) {
+                                                    Surface(shape = CircleShape, color = tint) {
+                                                        Text(
+                                                            text = center.subjectCodes.joinToString("·"),
+                                                            color = accent,
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            val locLine = if (center.room.isNotBlank()) "${center.building} · Rm ${center.room}" else center.building
+                                            Text(locLine, color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(center.hours, color = sub, fontSize = 11.sp)
+                                        }
+                                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = sub)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             GavinPeopleSubView.DEPTS -> {
                 val curDept = store.dept
                 if (curDept != null) {

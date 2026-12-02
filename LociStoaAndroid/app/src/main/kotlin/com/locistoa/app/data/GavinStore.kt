@@ -34,6 +34,7 @@ enum class GavinTab(val id: String, val label: String) {
 enum class GavinPeopleSubView(val id: String, val label: String) {
     DIR("dir", "Directory"),
     HELP("help", "Get help"),
+    CENTERS("centers", "Learning Centers"),
     DEPTS("depts", "Departments"),
     ORGS("orgs", "Student orgs")
 }
@@ -194,6 +195,30 @@ data class GavinWeekDay(
 )
 
 @Serializable
+data class GavinLearningCenter(
+    val id: String,
+    val name: String,
+    val category: String,
+    val subjectsCovered: String,
+    val building: String,
+    val room: String,
+    val hours: String,
+    val howToGetHelp: String,
+    val contact: String,
+    val email: String,
+    val phone: String,
+    val bookingUrl: String,
+    val term: String,
+    val website: String,
+    val notes: String,
+    val subjectCodes: List<String> = emptyList(),
+    val mapBuildingId: String = ""
+) {
+    val hay: String
+        get() = "$name $category $subjectsCovered $building $room ${subjectCodes.joinToString(" ")}".lowercase()
+}
+
+@Serializable
 private data class GavinSavedState(
     val theme: String? = null,
     val widgets: Map<String, Boolean> = emptyMap(),
@@ -216,6 +241,7 @@ class GavinStore(context: Context) {
     val orgs: List<GavinOrg>
     val orgCatNames: List<String>
     val subjects: List<GavinSubject>
+    val learningCenters: List<GavinLearningCenter>
 
     // Navigation & View State
     var tab by mutableStateOf(GavinTab.HOME)
@@ -232,6 +258,8 @@ class GavinStore(context: Context) {
     var deptQuery by mutableStateOf("")
     var office by mutableStateOf<String?>(null)
     var helpQuery by mutableStateOf("")
+    var learningCenterId by mutableStateOf<String?>(null)
+    var centerQuery by mutableStateOf("")
     var org by mutableStateOf<Int?>(null)
     var orgQuery by mutableStateOf("")
     var orgCat by mutableStateOf("All")
@@ -270,6 +298,7 @@ class GavinStore(context: Context) {
         var parsedPeople = emptyList<GavinPerson>()
         var parsedDepts = emptyList<GavinDepartment>()
         var parsedDeptMeta = emptyMap<String, List<String>>()
+        var parsedLearningCenters = emptyList<GavinLearningCenter>()
         var parsedOffices = emptyList<GavinOffice>()
         var parsedOrgs = emptyList<GavinOrg>()
         var parsedOrgCats = emptyList<String>()
@@ -391,6 +420,15 @@ class GavinStore(context: Context) {
                 parsedOrgs = oList
                 parsedOrgCats = cats.toList()
             }
+
+            // L
+            val lElem = root["L"]
+            if (lElem != null) {
+                parsedLearningCenters = json.decodeFromJsonElement(
+                    kotlinx.serialization.builtins.ListSerializer(GavinLearningCenter.serializer()),
+                    lElem
+                )
+            }
         } catch (_: Exception) {
         }
 
@@ -401,6 +439,7 @@ class GavinStore(context: Context) {
         orgs = parsedOrgs
         orgCatNames = parsedOrgCats
         subjects = parsedSubjects
+        learningCenters = parsedLearningCenters
 
         loadPersistedState()
         syncFromToDoRepo()
@@ -795,6 +834,19 @@ class GavinStore(context: Context) {
 
     val currentOffice: GavinOffice?
         get() = office?.let { id -> offices.firstOrNull { it.id == id } }
+
+    val filteredLearningCenters: List<Pair<GavinLearningCenter, Boolean>>
+        get() {
+            val cq = centerQuery.trim().lowercase()
+            val matches = learningCenters.filter { cq.isEmpty() || it.hay.contains(cq) }
+            return matches.mapIndexed { idx, c ->
+                val showHead = (idx == 0) || (matches[idx - 1].category != c.category)
+                c to showHead
+            }
+        }
+
+    val currentLearningCenter: GavinLearningCenter?
+        get() = learningCenterId?.let { id -> learningCenters.firstOrNull { it.id == id } }
 
     val filteredOrgs: List<GavinOrg>
         get() {

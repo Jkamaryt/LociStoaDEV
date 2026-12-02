@@ -1457,7 +1457,7 @@ enum MTUCampusData {
                     elevatorPoint: CGPoint(x: 0.45, y: 0.78),
                     hallwaySpineX: 0.56,
                     rooms: [
-                        MTUFloorRoom(id: "fisher-208", roomNumber: "Rm 208", title: "Physics Learning Center (PLC)", subtitle: "Walk-in Coaching for PH 1100, 1200, 2100 & 2200 • Fisher 2F", roleBadge: "Learning Center", officeHours: "Mon–Thu 10:00 AM – 8:00 PM", phone: "906-487-2086", email: "physics@mtu.edu", rect: CGRect(x: 0.59, y: 0.14, width: 0.27, height: 0.30), doorwayPoint: CGPoint(x: 0.59, y: 0.29)),
+                        MTUFloorRoom(id: "fisher-208", roomNumber: "Rm 128", title: "Physics Learning Center (PLC)", subtitle: "Walk-in Coaching for PH 1100, 1200, 2100 & 2200 • Fisher 128", roleBadge: "Learning Center", officeHours: "Sun 7–9 PM; Mon–Thu 12–9 PM; Fri 11–3 PM", phone: "906-487-2086", email: "physics@mtu.edu", rect: CGRect(x: 0.59, y: 0.14, width: 0.27, height: 0.30), doorwayPoint: CGPoint(x: 0.59, y: 0.29)),
                         MTUFloorRoom(id: "fisher-230", roomNumber: "Rm 230", title: "Physics Department Main Office & Advising", subtitle: "Astrophysics, Optics & Quantum Research • Fisher 230", roleBadge: "Dept Office", officeHours: "Open 8:00 AM – 5:00 PM", phone: "906-487-2086", email: "physics@mtu.edu", rect: CGRect(x: 0.08, y: 0.16, width: 0.25, height: 0.32), doorwayPoint: CGPoint(x: 0.33, y: 0.32))
                     ]
                 ),

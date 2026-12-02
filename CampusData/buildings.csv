@@ -1,0 +1,28 @@
+﻿building_id,short_name,name,category,map_x,map_y,map_width,map_height,whats_inside
+lakeshore,Lakeshore,Lakeshore Center (MTRI),Services,112,115,72,38,"Bldg #100 • Downtown Houghton Waterfront, IT Services, MTRI & Research"
+meese,Meese,Harold Meese Center,Services,145,205,62,38,"Bldg #4 • Public Safety & Police Services (24/7), Testing Center"
+admin,Admin,Administration Building,Services,205,278,66,42,"Bldg #1 • Registrar, Financial Aid, Student Billing, Waino Wahtera Center, Dean of Students"
+wellness,Wellness,Hamawand Health & Wellness,Services,280,282,66,38,"Bldg #3 • Center for Student Mental Health & Well-Being, Husky FAN Pantry"
+aob,AOB,Academic Office Building,Academic,262,205,66,42,"Bldg #5 • College of Business, Economics, Accounting, Finance & Social Sciences"
+rotc,ROTC,ROTC Building,Academic,334,196,54,38,Bldg #6 • Air Force Detachment 400 & Army ROTC Arctic Warriors
+meem,ME-EM,R. L. Smith Building (ME-EM),Academic,385,252,62,44,"Bldg #20 • Mechanical & Aerospace Engineering, 7-story tower & skywalk hub"
+chem,Chem Sci,Chemical Sciences & Engineering,Academic,456,246,62,44,"Bldg #19 • Chemical Engineering, Chemistry, Unit Operations Lab"
+hstem,H-STEM,H-STEM Engineering & Health Complex,Academic,482,300,58,38,"Bldg #114 • Biomedical Engineering, Kinesiology & Integrative Physiology, Shared Laser Facility"
+glrc,GLRC,Great Lakes Research Center,Academic,560,146,64,38,"Bldg #102 • Marine Autonomy, Boathouse Dock, R/V Agassiz & Portage Waterway Research"
+dow,Dow,Dow Environmental Sciences & Eng,Academic,604,224,64,42,"Bldg #8 • Biological Sciences, Civil/Environmental/Geospatial & Geological/Mining Eng"
+eerc,EERC,Electrical Energy Resources Center,Academic,546,288,58,42,"Bldg #7 • Electrical & Computer Engineering, Alley Makerspace, Cleanroom"
+dillman,Dillman,Grover C. Dillman Hall,Academic,628,304,60,40,"Bldg #14 • Civil, Environmental & Geospatial Engineering, Engineering Fundamentals"
+mm,M&M,Minerals & Materials Engineering,Academic,716,326,62,42,"Bldg #12 • Materials Science & Engineering, Foundry, A.E. Seaman Mineral Collection"
+mcallister,Welcome,McAllister Welcome Center,Services,312,342,62,38,"Bldg #97 • Undergraduate Admissions, Campus Tours & Prospective Student Center"
+mub,MUB,Memorial Union Building,Services,386,336,68,42,"Bldg #34 • North Coast Grill, Campus Store, Ballroom, IT Help, Student Involvement"
+lib,Library,Van Pelt and Opie Library,Services,474,364,66,42,"Bldg #17 • Velodrome Coffee, 24/5 Study Commons, Testing Center, Archives"
+rekhi,Rekhi,Kanwal & Ann Rekhi Hall,Academic,546,396,60,42,"Bldg #28 • College of Computing, Computer Science, Applied Computing, Cyber Range"
+fisher,Fisher,Fisher Hall,Academic,618,432,60,42,"Bldg #15 • Physics, Mathematical Sciences, Fisher 135 Lecture Hall, Math Learning Center"
+dhh,DHH,Douglass Houghton Hall,Housing,792,374,68,40,"Bldg #31 • Historic collegiate Residence Hall, Ballroom & Study Lounge across from Walker Lawn"
+walker,Walker,Walker Arts & Humanities Center,Academic,866,460,64,40,"Bldg #11 • Humanities, Visual & Performing Arts, McArdle Theatre, Writing Center"
+rozsa,Rozsa,Rozsa Center for Performing Arts,Academic,938,418,64,40,"Bldg #10 • 1,100-Seat Concert Hall, Rozsa Art Gallery & Box Office"
+hillside,Hillside,Hillside Place,Housing,690,525,68,38,Bldg #38 • Upperclassmen Apartment Living & Community Center overlooking campus
+wads,Wadsworth,Wadsworth Hall,Housing,790,576,126,40,"Bldg #32 • Largest Residence Hall, Wads Dining Hall, Campus Cafe & WMTU 91.9 FM"
+mcnair,McNair,West & East McNair Halls,Housing,935,616,84,40,Bldg #40 • Residence Halls & McNair Dining Room on upper Cliff Drive
+noblet,Noblet,U. J. Noblet Forestry Building,Academic,515,632,74,42,"Bldg #18 • College of Forest Resources & Environmental Science, GIS Lab & Teaching Greenhouse"
+sdc,SDC,Student Development Complex,Athletics,690,668,92,44,"Bldg #24 • MacInnes Ice Arena, Fitness Center, Vars. Pool, Multipurpose Gym & Ticket Office"
