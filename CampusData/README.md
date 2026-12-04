@@ -1,16 +1,16 @@
 # LociStoa data
 
-The campus data behind the LociStoa app, as of November 17, 2026. These are the same files the app reads: `LociStoa/CampusData` in the Swift app and `web/data` in the web prototype, both on GitHub.
+The campus data behind the LociStoa app, verified live from `mtu.edu` and `involvement.mtu.edu` on December 4, 2026. These are the same files the app reads across iOS (`LociStoa/`), Android (`LociStoaAndroid/`), and `CampusData/`.
 
 ## Files
 
 | File | Rows | What it is |
 |---|---|---|
-| people.csv | 725 | Faculty and staff students would contact: name, title, department, office, email. No phone numbers. |
-| departments.csv | 103 | Each department's category and who it reports to |
-| offices.csv | 26 | Offices for the Help tab: what to go there for, location, hours, contact, website |
+| people.csv | 1,376 | Faculty and staff across MTU departments: name, title, department, office, email, direct phone (845 verified), rank, faculty flag |
+| departments.csv | 114 | Each department's category and who it reports to |
+| offices.csv | 29 | Campus offices for the Help tab: what to go there for, verified building/room location, hours, contact, website |
 | learning_centers.csv | 18 | Tutoring and learning centers: subjects, room, hours, how to get help, booking link |
-| student_orgs.csv | 268 | Student organizations: category, description, email, website, Instagram |
+| student_orgs.csv | 284 | Active Registered Student Organizations from Involvement Link: category, description, email, website/portal, Instagram |
 | subjects.csv | 46 | Course subject codes and names (MIS = Management Information Systems) |
 | buildings.csv | 23 | Buildings on the app's drawn map, and what's inside each one |
 | campus_lingo.csv | 4 | Campus nicknames, like MUB, and the building each one means |

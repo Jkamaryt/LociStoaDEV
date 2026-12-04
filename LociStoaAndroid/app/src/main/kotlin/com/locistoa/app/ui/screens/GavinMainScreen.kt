@@ -118,6 +118,7 @@ import com.locistoa.app.data.GavinActiveSheet
 import com.locistoa.app.data.GavinMapBuilding
 import com.locistoa.app.data.GavinMapViewMode
 import com.locistoa.app.data.GavinPerson
+import com.locistoa.app.data.LociKeywordSearch
 import com.locistoa.app.data.GavinPlanMode
 import com.locistoa.app.data.GavinPeopleSubView
 import com.locistoa.app.data.GavinStore
@@ -192,7 +193,8 @@ fun GavinMainScreen(
                     )
                     GavinTab.PLANNER -> GavinPlannerTab(
                         store = store,
-                        onOpenDestination = onOpenDestination
+                        onOpenDestination = onOpenDestination,
+                        onLocateContactOnMap = onLocateContactOnMap
                     )
                     GavinTab.MORE -> GavinMoreTab(
                         store = store,
@@ -390,13 +392,19 @@ fun GavinMainScreen(
         }
         GavinActiveSheet.ADD_CLASS -> {
             ModalBottomSheet(
-                onDismissRequest = { store.sheet = null },
+                onDismissRequest = {
+                    store.editingClassItem = null
+                    store.sheet = null
+                },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = Color.White
             ) {
                 GavinAddClassSheetContent(
                     store = store,
-                    onClose = { store.sheet = null }
+                    onClose = {
+                        store.editingClassItem = null
+                        store.sheet = null
+                    }
                 )
             }
         }
@@ -798,8 +806,8 @@ private fun GavinHomeTab(
                     Triple("TaskFlow", "Homework Planner", Icons.Default.CalendarMonth) to {
                         onOpenDestination(DashboardDestination.HOMEWORK_PLANNER)
                     },
-                    Triple("Schedule", "Periods 1–8", Icons.Default.Schedule) to {
-                        onOpenDestination(DashboardDestination.SCHEDULE)
+                    Triple("My Classes", "Weekly Schedule", Icons.Default.Schedule) to {
+                        store.go(GavinTab.PLANNER, targetPlanMode = GavinPlanMode.TIMES)
                     },
                     Triple("Career Fair", "Company Booths", Icons.Default.WorkOutline) to {
                         onOpenDestination(DashboardDestination.CAREER_FAIR)
@@ -1840,6 +1848,9 @@ private fun GavinMapTab(
             Box(modifier = Modifier.fillMaxSize()) {
                 MapScreen(
                     focusedContact = null,
+                    initialBuildingId = store.building,
+                    nextClassQuickRoute = store.nextClassLocationPair,
+                    isEmbeddedInTab = true,
                     onClose = { store.go(GavinTab.HOME) }
                 )
             }
@@ -2018,12 +2029,13 @@ private fun GavinMapTab(
 }
 
 // ============================================================================
-// 4. PLANNER TAB (Tasks, My Classes, Periods 1–8 with Friday Schedule Toggle)
+// 4. PLANNER TAB (Tasks & My Classes)
 // ============================================================================
 @Composable
 private fun GavinPlannerTab(
     store: GavinStore,
-    onOpenDestination: (DashboardDestination) -> Unit
+    onOpenDestination: (DashboardDestination) -> Unit,
+    onLocateContactOnMap: (Contact) -> Unit
 ) {
     val ink = LociBrandState.ink
     val sub = LociBrandState.sub
@@ -2037,7 +2049,7 @@ private fun GavinPlannerTab(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Segmented Control: Tasks | My classes | Periods
+        // Segmented Control: Tasks | My classes
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2185,7 +2197,10 @@ private fun GavinPlannerTab(
                         fontWeight = FontWeight.Black
                     )
                     Surface(
-                        onClick = { store.sheet = GavinActiveSheet.ADD_CLASS },
+                        onClick = {
+                            store.editingClassItem = null
+                            store.sheet = GavinActiveSheet.ADD_CLASS
+                        },
                         shape = CircleShape,
                         color = accent
                     ) {
@@ -2206,8 +2221,32 @@ private fun GavinPlannerTab(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 14.dp)
                 ) {
+                    if (sorted.isEmpty()) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color.White,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, line),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(22.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text("No classes yet", color = ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    Text("Add your classes to see your weekly schedule and route straight to class.", color = sub, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+
                     items(sorted, key = { it.item.id }) { entry ->
                         Surface(
+                            onClick = {
+                                store.editingClassItem = entry.item
+                                store.sheet = GavinActiveSheet.ADD_CLASS
+                            },
                             shape = RoundedCornerShape(14.dp),
                             color = Color.White,
                             border = androidx.compose.foundation.BorderStroke(1.dp, line),
@@ -2219,132 +2258,53 @@ private fun GavinPlannerTab(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(entry.code, color = ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(entry.code, color = ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = tint
+                                        ) {
+                                            Text(
+                                                text = "Edit",
+                                                color = accent,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
                                     Text(entry.name, color = sub, fontSize = 12.sp)
                                     Text(entry.whenText, color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                if (entry.item.loc.isNotBlank()) {
+                                    IconButton(onClick = {
+                                        val match = MTUCampusData.matchLocation(entry.item.loc)
+                                        if (match != null) {
+                                            onLocateContactOnMap(
+                                                Contact(
+                                                    id = "class-${entry.item.id}",
+                                                    name = entry.code,
+                                                    role = entry.time,
+                                                    department = entry.name,
+                                                    email = "",
+                                                    phone = "",
+                                                    office = entry.item.loc
+                                                )
+                                            )
+                                        } else {
+                                            store.mapMode = GavinMapViewMode.INTERACTIVE
+                                            store.go(GavinTab.MAP)
+                                        }
+                                    }) {
+                                        Icon(Icons.Default.LocationOn, contentDescription = "Locate on map", tint = accent)
+                                    }
                                 }
                                 IconButton(onClick = { store.removeClass(entry.item.id) }) {
                                     Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", tint = sub)
                                 }
-                            }
-                        }
-                    }
-                }
-            }
-
-            GavinPlanMode.PERIODS -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (store.fridayScheduleEnabled) "Friday Schedule" else "Regular Schedule",
-                        color = ink,
-                        fontSize = 22.sp,
-                        fontFamily = GavinDisplayFontFamily,
-                        fontWeight = FontWeight.Black
-                    )
-                    Surface(
-                        onClick = { onOpenDestination(DashboardDestination.SCHEDULE) },
-                        shape = CircleShape,
-                        color = Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, line)
-                    ) {
-                        Text(
-                            text = "Full View",
-                            color = accent,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-
-                // Friday Schedule Toggle Card
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, line),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text("Friday Schedule", color = ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("Adjust Period 1 bell times for Friday", color = sub, fontSize = 12.sp)
-                        }
-                        Switch(
-                            checked = store.fridayScheduleEnabled,
-                            onCheckedChange = {
-                                store.fridayScheduleEnabled = it
-                                store.persistState()
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = accent
-                            )
-                        )
-                    }
-                }
-
-                val times = if (store.fridayScheduleEnabled) GavinStore.fridayPeriodTimes else GavinStore.regularPeriodTimes
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 14.dp)
-                ) {
-                    items(8) { idx ->
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color.White,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, line),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(CircleShape)
-                                            .background(tint),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "${idx + 1}",
-                                            color = accent,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 14.sp
-                                        )
-                                    }
-                                    Text(
-                                        text = "Period ${idx + 1}",
-                                        color = ink,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
-                                }
-                                Text(
-                                    text = times[idx],
-                                    color = ink,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
-                                )
                             }
                         }
                     }
@@ -2397,8 +2357,8 @@ private fun GavinMoreTab(
                 Triple("Campus Nomenclature", "MTU building nicknames, acronyms & campus lingo", Icons.Default.Book) to {
                     onOpenDestination(DashboardDestination.NOMENCLATURE)
                 },
-                Triple("Course Period Schedule", "Regular & Friday 8-period bell schedule", Icons.Default.Schedule) to {
-                    onOpenDestination(DashboardDestination.SCHEDULE)
+                Triple("My Classes", "Add, edit & map your weekly class schedule", Icons.Default.Schedule) to {
+                    store.go(GavinTab.PLANNER, targetPlanMode = GavinPlanMode.TIMES)
                 },
                 Triple("TaskFlow Planner", "Full task reorder & assignment manager", Icons.Default.CalendarMonth) to {
                     onOpenDestination(DashboardDestination.HOMEWORK_PLANNER)
@@ -3094,24 +3054,108 @@ private fun GavinAddTaskSheetContent(
 }
 
 // ============================================================================
-// SHEET 4: ADD CLASS SHEET
+// SHEET 4: ADD / EDIT CLASS SHEET
 // ============================================================================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GavinAddClassSheetContent(
     store: GavinStore,
     onClose: () -> Unit
 ) {
-    var subj by remember { mutableStateOf("CS") }
-    var num by remember { mutableStateOf("1121") }
-    val selectedDays = remember { mutableStateMapOf("M" to true, "W" to true, "F" to true) }
-    var start by remember { mutableStateOf("10:00") }
-    var end by remember { mutableStateOf("10:50") }
-    var loc by remember { mutableStateOf("Rekhi 214") }
-    var err by remember { mutableStateOf("") }
+    val editItem = store.editingClassItem
+    val isEditing = editItem != null
+    val initialSubjDisplay = remember(editItem) {
+        if (editItem == null) ""
+        else {
+            val matched = store.subjects.firstOrNull { it.code.equals(editItem.subj, ignoreCase = true) }
+            if (matched != null) "${matched.code} · ${matched.name}" else editItem.subj
+        }
+    }
+
+    var subjQuery by remember(editItem) { mutableStateOf(initialSubjDisplay) }
+    var explicitSubjCode by remember(editItem) { mutableStateOf(editItem?.subj) }
+    var num by remember(editItem) { mutableStateOf(editItem?.num ?: "") }
+    val selectedDays = remember(editItem) {
+        mutableStateMapOf(
+            "M" to (editItem?.days?.contains("M") ?: true),
+            "T" to (editItem?.days?.contains("T") ?: false),
+            "W" to (editItem?.days?.contains("W") ?: true),
+            "R" to (editItem?.days?.contains("R") ?: false),
+            "F" to (editItem?.days?.contains("F") ?: true)
+        )
+    }
+    var start by remember(editItem) { mutableStateOf(editItem?.start ?: "10:00") }
+    var end by remember(editItem) { mutableStateOf(editItem?.end ?: "10:50") }
+    var loc by remember(editItem) { mutableStateOf(editItem?.loc ?: "") }
+    var err by remember(editItem) { mutableStateOf("") }
+
+    val resolvedCode = remember(subjQuery, explicitSubjCode) {
+        store.resolveSubjectCode(subjQuery, explicitSubjCode)
+    }
+
+    val subjectMatches = remember(subjQuery, explicitSubjCode) {
+        val sq = subjQuery.trim()
+        if (sq.isEmpty()) emptyList()
+        else {
+            val exactSelected = explicitSubjCode?.let { code ->
+                store.subjects.firstOrNull { it.code.equals(code, ignoreCase = true) }
+            }
+            if (exactSelected != null && subjQuery.equals("${exactSelected.code} · ${exactSelected.name}", ignoreCase = true)) {
+                emptyList()
+            } else {
+                LociKeywordSearch.filterAndRank(store.subjects, sq) { it.searchIndex }.take(6)
+            }
+        }
+    }
+
+    val popularSubjects = remember(store.subjects) {
+        listOf("MIS", "CS", "MA", "PH", "MEEM", "EE", "HU", "CH", "ACC", "BUS").mapNotNull { code ->
+            store.subjects.firstOrNull { it.code.equals(code, ignoreCase = true) }
+        }
+    }
+
+    val locMatches = remember(loc) {
+        val lq = loc.trim()
+        if (lq.length < 2) emptyList()
+        else {
+            val scored = mutableListOf<Triple<String, Int, Int>>()
+            val seen = HashSet<String>()
+            var order = 0
+            for (b in MTUCampusData.buildings) {
+                val bPrefixes = b.matchingOfficePrefixes.joinToString(" ")
+                for (fl in b.floors) {
+                    for (room in fl.rooms) {
+                        val cleanRoom = room.roomNumber.replace("Rm ", "")
+                        val suggestion = "${b.shortName} $cleanRoom"
+                        if (suggestion.equals(lq, ignoreCase = true)) continue
+                        val s = LociKeywordSearch.score(
+                            query = lq,
+                            primary = "${b.shortName} $cleanRoom",
+                            secondary = "${b.name} ${room.roomNumber} ${room.title} ${room.subtitle} #${b.buildingNumber}",
+                            keywords = bPrefixes
+                        )
+                        if (s != null && seen.add(suggestion)) {
+                            scored.add(Triple(suggestion, s, order++))
+                        }
+                    }
+                }
+            }
+            scored.sortWith(compareByDescending<Triple<String, Int, Int>> { it.second }.thenBy { it.third })
+            scored.take(6).map { it.first }
+        }
+    }
+
+    fun applyDuration(minutes: Int) {
+        val startM = GavinStore.mins(start)
+        val endM = (startM + minutes).coerceAtMost(23 * 60 + 55)
+        end = String.format("%02d:%02d", endM / 60, endM % 60)
+        err = ""
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -3122,7 +3166,7 @@ private fun GavinAddClassSheetContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Add a class",
+                text = if (isEditing) "Edit class" else "Add a class",
                 color = LociBrandState.ink,
                 fontSize = 20.sp,
                 fontFamily = GavinDisplayFontFamily,
@@ -3133,24 +3177,175 @@ private fun GavinAddClassSheetContent(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Subject Input + Live Resolution Badge
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("SUBJECT", color = LociBrandState.sub, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                if (resolvedCode.isNotEmpty()) {
+                    Surface(shape = CircleShape, color = Color(0xFFE6F6EC)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF1B6E3A), modifier = Modifier.size(12.dp))
+                            Text(
+                                text = "$resolvedCode · ${store.subjName(resolvedCode)}",
+                                color = Color(0xFF1B6E3A),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
             OutlinedTextField(
-                value = subj,
-                onValueChange = { subj = it.uppercase() },
-                label = { Text("Subject (e.g. CS)") },
+                value = subjQuery,
+                onValueChange = { newVal ->
+                    subjQuery = newVal
+                    err = ""
+                    val trimmed = newVal.trim()
+                    val combinedMatch = Regex("^([A-Za-z]{2,6})\\s*([0-9]{3,4}[A-Za-z]?)$").matchEntire(trimmed)
+                    if (combinedMatch != null) {
+                        explicitSubjCode = combinedMatch.groupValues[1].uppercase()
+                        if (num.isBlank()) num = combinedMatch.groupValues[2]
+                    } else {
+                        val dotIdx = trimmed.indexOf('·')
+                        explicitSubjCode = if (dotIdx > 0) {
+                            trimmed.substring(0, dotIdx).trim().uppercase().takeIf { it.matches(Regex("^[A-Z]{2,6}$")) }
+                        } else {
+                            store.subjects.firstOrNull {
+                                it.code.equals(trimmed, ignoreCase = true) || it.name.equals(trimmed, ignoreCase = true)
+                            }?.code
+                        }
+                    }
+                },
+                label = { Text("Subject (e.g. MIS, CS 1121)") },
+                trailingIcon = {
+                    if (subjQuery.isNotEmpty()) {
+                        IconButton(onClick = {
+                            subjQuery = ""
+                            explicitSubjCode = null
+                        }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                },
                 singleLine = true,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
-                value = num,
-                onValueChange = { num = it },
-                label = { Text("Course # (e.g. 1121)") },
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-            )
+
+            if (subjectMatches.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    subjectMatches.forEach { m ->
+                        val isSel = resolvedCode == m.code
+                        Surface(
+                            onClick = {
+                                explicitSubjCode = m.code
+                                subjQuery = "${m.code} · ${m.name}"
+                                err = ""
+                            },
+                            shape = CircleShape,
+                            color = if (isSel) LociBrandState.accent else LociBrandState.tint,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSel) LociBrandState.accent else LociBrandState.line)
+                        ) {
+                            Text(
+                                text = "${m.code} · ${m.name}",
+                                color = if (isSel) Color.White else LociBrandState.ink,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            } else if (subjQuery.isBlank() && popularSubjects.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    popularSubjects.forEach { m ->
+                        Surface(
+                            onClick = {
+                                explicitSubjCode = m.code
+                                subjQuery = "${m.code} · ${m.name}"
+                                err = ""
+                            },
+                            shape = CircleShape,
+                            color = LociBrandState.tint,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, LociBrandState.line)
+                        ) {
+                            Text(
+                                text = m.code,
+                                color = LociBrandState.ink,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
         }
 
-        Text("DAYS", color = LociBrandState.sub, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+        // Course Number Input
+        OutlinedTextField(
+            value = num,
+            onValueChange = {
+                num = it
+                err = ""
+            },
+            label = { Text("Course # (e.g. 4000 or 1121)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        // Days + Quick Presets
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("DAYS", color = LociBrandState.sub, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    "MWF" to listOf("M", "W", "F"),
+                    "Tue/Thu" to listOf("T", "R"),
+                    "M–F" to listOf("M", "T", "W", "R", "F")
+                ).forEach { (label, codes) ->
+                    val active = GavinStore.daysInfo.map { it.first }.filter { selectedDays[it] == true } == codes
+                    Surface(
+                        onClick = {
+                            GavinStore.daysInfo.forEach { (c, _) -> selectedDays[c] = codes.contains(c) }
+                            err = ""
+                        },
+                        shape = CircleShape,
+                        color = if (active) LociBrandState.accent else LociBrandState.tint
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (active) Color.White else LociBrandState.accent,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -3158,7 +3353,10 @@ private fun GavinAddClassSheetContent(
             GavinStore.daysInfo.forEach { (code, label) ->
                 val on = selectedDays[code] == true
                 Surface(
-                    onClick = { selectedDays[code] = !on },
+                    onClick = {
+                        selectedDays[code] = !on
+                        err = ""
+                    },
                     shape = RoundedCornerShape(10.dp),
                     color = if (on) LociBrandState.accent else LociBrandState.tint,
                     modifier = Modifier.weight(1f)
@@ -3178,43 +3376,145 @@ private fun GavinAddClassSheetContent(
             }
         }
 
+        // Quick Start Times Strip + Start/End Inputs + Length Presets
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Start:", color = LociBrandState.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            listOf("08:00" to "8 AM", "09:00" to "9 AM", "10:00" to "10 AM", "11:00" to "11 AM", "13:00" to "1 PM", "14:00" to "2 PM", "15:00" to "3 PM").forEach { (val24, lbl) ->
+                val active = start == val24
+                Surface(
+                    onClick = {
+                        val prevDur = (GavinStore.mins(end) - GavinStore.mins(start)).coerceAtLeast(50)
+                        start = val24
+                        applyDuration(prevDur)
+                    },
+                    shape = CircleShape,
+                    color = if (active) LociBrandState.accent else LociBrandState.tint
+                ) {
+                    Text(
+                        text = lbl,
+                        color = if (active) Color.White else LociBrandState.ink,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = start,
-                onValueChange = { start = it },
+                onValueChange = { start = it; err = "" },
                 label = { Text("Start (HH:MM)") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
                 value = end,
-                onValueChange = { end = it },
+                onValueChange = { end = it; err = "" },
                 label = { Text("End (HH:MM)") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
         }
 
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Length:", color = LociBrandState.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            val curDur = GavinStore.mins(end) - GavinStore.mins(start)
+            listOf(50 to "50m", 75 to "1h 15m", 110 to "1h 50m", 170 to "Lab 2h 50m").forEach { (mins, lbl) ->
+                val active = curDur == mins
+                Surface(
+                    onClick = { applyDuration(mins) },
+                    shape = CircleShape,
+                    color = if (active) LociBrandState.accent else LociBrandState.tint
+                ) {
+                    Text(
+                        text = lbl,
+                        color = if (active) Color.White else LociBrandState.ink,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+
+        // Building & Room Input + Autocomplete
         OutlinedTextField(
             value = loc,
             onValueChange = { loc = it },
-            label = { Text("Building & room (optional)") },
+            label = { Text("Building & room (optional, e.g. AOB 201)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
 
+        if (locMatches.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                locMatches.forEach { suggestion ->
+                    Surface(
+                        onClick = { loc = suggestion },
+                        shape = CircleShape,
+                        color = LociBrandState.tint,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, LociBrandState.line)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Default.LocationOn, contentDescription = null, tint = LociBrandState.accent, modifier = Modifier.size(12.dp))
+                            Text(suggestion, color = LociBrandState.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
         if (err.isNotBlank()) {
-            Text(err, color = Color(0xFFB42318), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFFFDECEA),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = err,
+                    color = Color(0xFFB42318),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
         }
 
         ModernButton(
-            text = "Save class",
+            text = if (isEditing) "Save changes" else "Save class",
             onClick = {
+                val finalSubj = store.resolveSubjectCode(subjQuery, explicitSubjCode)
+                var finalNum = num.trim()
+                if (finalNum.isEmpty()) {
+                    finalNum = Regex("[0-9]{3,4}[A-Za-z]?").find(subjQuery)?.value.orEmpty()
+                }
                 val daysStr = GavinStore.daysInfo.map { it.first }.filter { selectedDays[it] == true }.joinToString("")
-                if (subj.isBlank() || num.isBlank() || daysStr.isEmpty()) {
-                    err = "Enter subject, course number, and at least one day."
-                } else {
-                    store.addClass(subj.trim(), num.trim(), daysStr, start.trim(), end.trim(), loc.trim())
+                when {
+                    finalSubj.isEmpty() -> err = "Enter a subject code (like MIS or CS) or pick one from the list."
+                    finalNum.isEmpty() -> err = "Enter the course number (like 4000)."
+                    daysStr.isEmpty() -> err = "Choose at least one day."
+                    GavinStore.mins(end.trim()) <= GavinStore.mins(start.trim()) -> err = "End time must be after start time."
+                    else -> store.addClass(finalSubj, finalNum, daysStr, start.trim(), end.trim(), loc.trim())
                 }
             }
         )
@@ -3231,25 +3531,27 @@ private fun GavinSearchModalContent(
     onOpenDestination: (DashboardDestination) -> Unit,
     onClose: () -> Unit
 ) {
-    val q = store.query.trim().lowercase()
+    val q = store.query.trim()
 
     val lingoHits = remember(q) {
         if (q.isEmpty()) emptyList()
-        else GavinStore.campusLingo.filter {
-            "${it.term} ${it.meaning} ${it.details}".lowercase().contains(q)
-        }
+        else LociKeywordSearch.filterAndRank(GavinStore.campusLingo, q) { it.searchIndex }
     }
     val officeHits = remember(q) {
         if (q.isEmpty()) emptyList()
-        else store.offices.filter { it.hay.contains(q) }.take(4)
+        else LociKeywordSearch.filterAndRank(store.offices, q) { it.searchIndex }.take(4)
+    }
+    val centerHits = remember(q) {
+        if (q.isEmpty()) emptyList()
+        else LociKeywordSearch.filterAndRank(store.learningCenters, q) { it.searchIndex }.take(4)
     }
     val peopleHits = remember(q) {
         if (q.isEmpty()) emptyList()
-        else store.people.filter { it.hay.contains(q) }.take(5)
+        else LociKeywordSearch.filterAndRank(store.people, q) { it.searchIndex }.take(5)
     }
     val orgHits = remember(q) {
         if (q.isEmpty()) emptyList()
-        else store.orgs.filter { it.hay.contains(q) }.take(4)
+        else LociKeywordSearch.filterAndRank(store.orgs, q) { it.searchIndex }.take(4)
     }
 
     Column(
@@ -3330,6 +3632,21 @@ private fun GavinSearchModalContent(
                             value = o.goHereFor
                         ) {
                             store.go(GavinTab.PEOPLE, subView = GavinPeopleSubView.HELP, resetPeopleSelection = true, targetOffice = o.id)
+                        }
+                    }
+                }
+
+                if (centerHits.isNotEmpty()) {
+                    item {
+                        Text("LEARNING CENTERS", color = LociBrandState.sub, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    items(centerHits, key = { "lc-${it.id}" }) { c ->
+                        GavinDetailActionRow(
+                            label = c.name,
+                            value = "${c.building} ${c.room} · ${c.subjectsCovered}"
+                        ) {
+                            store.go(GavinTab.PEOPLE, subView = GavinPeopleSubView.CENTERS, resetPeopleSelection = true)
+                            store.learningCenterId = c.id
                         }
                     }
                 }

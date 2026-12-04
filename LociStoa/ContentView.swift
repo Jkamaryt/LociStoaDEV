@@ -256,25 +256,30 @@ struct DashboardView: View {
             store.effectiveBgColor.ignoresSafeArea()
             
             VStack(spacing: 0) {
-                // Main Scrollable Content Area
-                ScrollView(showsIndicators: false) {
-                    Group {
-                        switch store.tab {
-                        case .home:
-                            GavinHomeTabView(store: store)
-                        case .people:
-                            GavinPeopleTabView(store: store)
-                        case .map:
-                            GavinMapTabView(store: store)
-                        case .planner:
-                            GavinPlannerTabView(store: store)
-                        case .more:
-                            GavinMoreTabView(store: store)
+                // Main Content Area (Avoid outer ScrollView on interactive Live Map so dragging/panning never conflicts)
+                if store.tab == .map && store.mapMode == .interactive {
+                    GavinMapTabView(store: store)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView(showsIndicators: false) {
+                        Group {
+                            switch store.tab {
+                            case .home:
+                                GavinHomeTabView(store: store)
+                            case .people:
+                                GavinPeopleTabView(store: store)
+                            case .map:
+                                GavinMapTabView(store: store)
+                            case .planner:
+                                GavinPlannerTabView(store: store)
+                            case .more:
+                                GavinMoreTabView(store: store)
+                            }
                         }
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 
                 // Pinned Bottom Search Bar (Visible on Home tab)
                 if store.tab == .home {
@@ -372,7 +377,11 @@ struct DashboardView: View {
         .sheet(item: $store.activeDashboardSheet) { sheet in
             switch sheet {
             case .map:
-                MapView(theme: store.theme)
+                MapView(
+                    initialBuildingId: store.building,
+                    nextClassQuickRoute: store.nextClassLocationTuple,
+                    theme: store.theme
+                )
             case .links:
                 CommonLinksView(store: store)
             case .schedule:

@@ -238,20 +238,21 @@ struct MTUFloorLevel: Identifiable, Hashable {
         return portals
     }
     
-    /// Architectural reference landmarks rendered on the floor plan
+    /// Architectural reference landmarks rendered on the floor plan (spaced cleanly along central core)
     func landmarks(for building: MTUBuilding) -> [MTUFloorLandmark] {
         var items: [MTUFloorLandmark] = [
-            MTUFloorLandmark(id: "lm-elev", title: "Elevator", kind: .elevator, point: elevatorPoint),
-            MTUFloorLandmark(id: "lm-stairs-s", title: "South Stairs", kind: .stairs, point: CGPoint(x: elevatorPoint.x, y: min(0.87, elevatorPoint.y + 0.08))),
-            MTUFloorLandmark(id: "lm-stairs-n", title: "North Stairs", kind: .stairs, point: CGPoint(x: 0.45, y: 0.16)),
-            MTUFloorLandmark(id: "lm-rest", title: "Restrooms", kind: .restroom, point: CGPoint(x: 0.45, y: 0.38)),
-            MTUFloorLandmark(id: "lm-water", title: "Water / Refill", kind: .water, point: CGPoint(x: 0.45, y: 0.54))
+            MTUFloorLandmark(id: "lm-stairs-n", title: "N. Stairs", kind: .stairs, point: CGPoint(x: 0.455, y: 0.16)),
+            MTUFloorLandmark(id: "lm-rest", title: "Restrooms", kind: .restroom, point: CGPoint(x: 0.455, y: 0.36)),
+            MTUFloorLandmark(id: "lm-water", title: "Water", kind: .water, point: CGPoint(x: 0.455, y: 0.52)),
+            MTUFloorLandmark(id: "lm-elev", title: "Elevator", kind: .elevator, point: CGPoint(x: elevatorPoint.x, y: min(0.70, elevatorPoint.y)))
         ]
         if levelCode == "1F" || levelCode == "GF" {
-            items.append(MTUFloorLandmark(id: "lm-door", title: "Main Lobby Entrance", kind: .entrance, point: CGPoint(x: 0.46, y: 0.90)))
+            items.append(MTUFloorLandmark(id: "lm-door", title: "Main Entry", kind: .entrance, point: CGPoint(x: 0.455, y: 0.87)))
+        } else {
+            items.append(MTUFloorLandmark(id: "lm-stairs-s", title: "S. Stairs", kind: .stairs, point: CGPoint(x: 0.455, y: 0.86)))
         }
         if building.hasSkywalkAccess && (levelCode == "1F" || levelCode == "2F") {
-            items.append(MTUFloorLandmark(id: "lm-sky", title: "Skywalk Connector", kind: .skywalk, point: CGPoint(x: 0.11, y: 0.50)))
+            items.append(MTUFloorLandmark(id: "lm-sky", title: "Skywalk", kind: .skywalk, point: CGPoint(x: 0.11, y: 0.50)))
         }
         return items
     }
@@ -280,14 +281,11 @@ struct MTUFloorLevel: Identifiable, Hashable {
         }
         
         // Standard routing from Central Elevator / Main Entrance / North Stairs
-        let crossY: CGFloat
-        if abs(start.y - northCrossHallY) < abs(start.y - southCrossHallY) {
-            crossY = start.y
-        } else {
-            crossY = southCrossHallY
-        }
+        let crossY: CGFloat = (abs(start.y - northCrossHallY) < abs(start.y - southCrossHallY))
+            ? northCrossHallY
+            : southCrossHallY
         
-        if abs(start.y - crossY) > 0.02 {
+        if abs(start.y - crossY) > 0.015 {
             pts.append(CGPoint(x: start.x, y: crossY))
         }
         pts.append(CGPoint(x: targetSpineX, y: crossY))
@@ -1995,6 +1993,41 @@ enum MTUCampusData {
             ]
         )
     ]
+    
+    /// Finds the exact matching MTUBuilding, floorCode, and MTUFloorRoom for ANY free-text building/room string (e.g., "Rekhi 214", "Fisher 135", "AOB 201")
+    static func matchLocation(_ locationText: String) -> (building: MTUBuilding, floorCode: String?, room: MTUFloorRoom?)? {
+        let trimmed = locationText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        for building in buildings {
+            let matchesName =
+                building.matchingOfficePrefixes.contains(where: { trimmed.localizedCaseInsensitiveContains($0) }) ||
+                trimmed.localizedCaseInsensitiveContains(building.shortName) ||
+                trimmed.localizedCaseInsensitiveContains(building.name) ||
+                trimmed.localizedCaseInsensitiveContains(building.id)
+            if matchesName {
+                for floor in building.floors {
+                    if let roomMatch = floor.rooms.first(where: { room in
+                        let cleanNum = room.roomNumber
+                            .replacingOccurrences(of: "Rm ", with: "")
+                            .trimmingCharacters(in: .whitespaces)
+                        return !cleanNum.isEmpty && trimmed.localizedCaseInsensitiveContains(cleanNum)
+                    }) {
+                        return (building, floor.levelCode, roomMatch)
+                    }
+                }
+                if let digits = trimmed.components(separatedBy: CharacterSet.decimalDigits.inverted).first(where: { $0.count == 3 }),
+                   let firstChar = digits.first {
+                    let floorCode = "\(firstChar)F"
+                    if let floor = building.floors.first(where: { $0.levelCode == floorCode }) {
+                        return (building, floor.levelCode, floor.rooms.first)
+                    }
+                }
+                let fallbackFloor = building.floors.first
+                return (building, fallbackFloor?.levelCode, fallbackFloor?.rooms.first)
+            }
+        }
+        return nil
+    }
     
     /// Finds the exact matching MTUBuilding, floorCode, and MTUFloorRoom for ANY Contact in contacts.json
     static func matchBuilding(for contact: Contact) -> (building: MTUBuilding, floorCode: String?, room: MTUFloorRoom?)? {

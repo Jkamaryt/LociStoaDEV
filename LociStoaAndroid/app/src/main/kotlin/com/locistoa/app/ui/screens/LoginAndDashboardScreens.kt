@@ -27,6 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
@@ -60,6 +62,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.locistoa.app.data.ContactRepository
+import com.locistoa.app.data.LociKeywordSearch
 import com.locistoa.app.ui.theme.GavinDisplayFontFamily
 import com.locistoa.app.ui.theme.GavinHeroWavesDecoration
 import com.locistoa.app.ui.theme.GavinSecondaryButton
@@ -674,6 +678,22 @@ fun ChatbotScreen(
         if (q.isEmpty()) return
         messages.add(ChatMessage("You", q, true))
         val lower = q.lowercase()
+        val stopWords = setOf(
+            "where", "is", "are", "who", "what", "find", "locate", "office", "room",
+            "contact", "email", "phone", "number", "for", "of", "the", "a", "an",
+            "my", "can", "you", "tell", "me", "about", "how", "do", "i", "reach"
+        )
+        val cleanedTokens = LociKeywordSearch.tokenizeQuery(q).filter { it !in stopWords }
+        val personPrompt = if (cleanedTokens.isEmpty()) q else cleanedTokens.joinToString(" ")
+        val matchedContact = LociKeywordSearch.filterAndRank(ContactRepository.fallbackContacts, personPrompt) { c ->
+            val extraKw = LociKeywordSearch.personExtraKeywords(name = c.name, email = c.email, fac = null)
+            LociKeywordSearch.buildIndex(
+                primary = c.name,
+                secondary = "${c.role} ${c.department} ${c.office.orEmpty()} ${c.email}",
+                keywords = extraKw
+            )
+        }.firstOrNull()
+
         val reply = when {
             lower.contains("cclc") || lower.contains("tutor") ->
                 "The Computer Science Learning Center (CCLC) is in Rekhi Hall Rm 209 (2nd Floor West Wing), coordinated by Dr. Leo Ureel II. Walk-in peer tutoring is available!"
@@ -685,6 +705,8 @@ fun ChatbotScreen(
                 "Rekhi Hall (Bldg #28) houses the College of Computing across 3 floors, including Rekhi 214 Lecture Hall, CCLC (Rm 209), and CS Main Office (Rm 322)."
             lower.contains("career") ->
                 "Career Services is located in Administration Building Rm 220 (2nd Floor). The Fall Career Fair hosts companies including Ford, Stryker, Dow, Caterpillar, GM, and Oshkosh."
+            matchedContact != null ->
+                "${matchedContact.name} is ${matchedContact.role} in ${matchedContact.department}. Office: ${matchedContact.office ?: "Not listed"} · Email: ${matchedContact.email}."
             else ->
                 "I found matches in the MTU Campus Directory! You can also jump directly to any office or room in the Live Interactive Map."
         }
@@ -825,17 +847,27 @@ fun NomenclatureScreen(onClose: () -> Unit) {
     val lociBackground = LociBrandState.background
     val lociAccent = LociBrandState.accent
 
-    val terms = listOf(
-        Triple("Rekhi Hall (Bldg #28)", "Kanwal and Ann Rekhi Hall", "Home of the College of Computing, CS Department (Rm 322), CCLC (Rm 209), and Lecture Hall 214."),
-        Triple("EERC (Bldg #7)", "Electrical Energy Resources Center", "Houses Electrical & Computer Engineering, Applied Computing (4F), and The Alley Makerspace (Rm 518)."),
-        Triple("MUB (Bldg #34)", "Memorial Union Building", "Student union featuring Husky Den dining (2F), Campus Bookstore (1F), Ballroom (3F), and Skywalk Hub."),
-        Triple("AOB (Bldg #5)", "Academic Office Building", "College of Business faculty offices, Advising (Rm 108), and APMP Financial Trading Lab (GF)."),
-        Triple("GLRC (Bldg #102)", "Great Lakes Research Center", "Waterfront marine & AI research facility connected via the U.S. 41 pedestrian overpass."),
-        Triple("CCLC", "Computer Science Learning Center", "Walk-in peer tutoring center in Rekhi Hall Rm 209."),
-        Triple("SDC (Bldg #24)", "Student Development Complex", "MTU Athletics, John MacInnes Student Ice Arena, Fitness Center, and Pool."),
-        Triple("Wads (Bldg #37)", "Wadsworth Hall", "Largest residence hall on East Campus, housing Residence Education (Rm 153) & Dining Hall."),
-        Triple("Banweb", "MTU Student Information System", "Used for course registration, financial aid, transcripts, and degree audits.")
-    )
+    var searchText by remember { mutableStateOf("") }
+
+    val terms = remember {
+        listOf(
+            Triple("Rekhi Hall (Bldg #28)", "Kanwal and Ann Rekhi Hall", "Home of the College of Computing, CS Department (Rm 322), CCLC (Rm 209), and Lecture Hall 214."),
+            Triple("EERC (Bldg #7)", "Electrical Energy Resources Center", "Houses Electrical & Computer Engineering, Applied Computing (4F), and The Alley Makerspace (Rm 518)."),
+            Triple("MUB (Bldg #34)", "Memorial Union Building", "Student union featuring Husky Den dining (2F), Campus Bookstore (1F), Ballroom (3F), and Skywalk Hub."),
+            Triple("AOB (Bldg #5)", "Academic Office Building", "College of Business faculty offices, Advising (Rm 108), and APMP Financial Trading Lab (GF)."),
+            Triple("GLRC (Bldg #102)", "Great Lakes Research Center", "Waterfront marine & AI research facility connected via the U.S. 41 pedestrian overpass."),
+            Triple("CCLC", "Computer Science Learning Center", "Walk-in peer tutoring center in Rekhi Hall Rm 209."),
+            Triple("SDC (Bldg #24)", "Student Development Complex", "MTU Athletics, John MacInnes Student Ice Arena, Fitness Center, and Pool."),
+            Triple("Wads (Bldg #37)", "Wadsworth Hall", "Largest residence hall on East Campus, housing Residence Education (Rm 153) & Dining Hall."),
+            Triple("Banweb", "MTU Student Information System", "Used for course registration, financial aid, transcripts, and degree audits.")
+        )
+    }
+
+    val filteredTerms = remember(terms, searchText) {
+        LociKeywordSearch.filterAndRank(terms, searchText) { (code, full, desc) ->
+            LociKeywordSearch.buildIndex(primary = "$code $full", secondary = desc)
+        }
+    }
 
     Scaffold(
         containerColor = lociBackground,
@@ -866,7 +898,29 @@ fun NomenclatureScreen(onClose: () -> Unit) {
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            terms.forEach { (code, full, desc) ->
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                placeholder = { Text("Search acronym or building name (e.g. MUB, MEEM, Wads)...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = lociAccent) },
+                trailingIcon = {
+                    if (searchText.isNotEmpty()) {
+                        IconButton(onClick = { searchText = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear", tint = LociBrandState.sub)
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White,
+                    focusedBorderColor = lociAccent,
+                    unfocusedBorderColor = LociBrandState.line
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+            filteredTerms.forEach { (code, full, desc) ->
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = Color.White,

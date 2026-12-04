@@ -31,11 +31,12 @@ struct CareerFairView: View {
     }
     
     private var filteredCompanies: [CareerFairCompany] {
-        companies.filter { company in
-            guard !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return true }
-            return company.name.localizedCaseInsensitiveContains(searchText)
-                || company.booth.localizedCaseInsensitiveContains(searchText)
-                || company.majors.localizedCaseInsensitiveContains(searchText)
+        LociKeywordSearch.filterAndRank(companies, query: searchText) { company in
+            LociKeywordSearch.buildIndex(
+                primary: company.name,
+                secondary: "\(company.booth) \(company.majors) \(company.location)",
+                keywords: "career fair employer company hiring booth"
+            )
         }
     }
     

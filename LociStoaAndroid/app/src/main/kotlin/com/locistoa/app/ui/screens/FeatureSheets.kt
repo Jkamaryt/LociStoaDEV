@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.locistoa.app.data.Contact
 import com.locistoa.app.data.ContactRepository
+import com.locistoa.app.data.LociKeywordSearch
 import com.locistoa.app.data.ToDoItem
 import com.locistoa.app.data.ToDoRepository
 import com.locistoa.app.ui.theme.LociBrandState
@@ -292,17 +293,23 @@ fun CareerFairScreen(onClose: () -> Unit) {
 
     val companies = remember {
         listOf(
-            "Ford Motor Company" to 114,
-            "Stryker" to 142,
-            "Dow Chemical" to 178,
-            "Caterpillar" to 205,
-            "General Motors" to 238,
-            "Oshkosh Corp" to 264
+            Triple("Ford Motor Company", 114, "ME, ECE, CS, MIS, Business, Row A"),
+            Triple("Stryker", 142, "BME, ME, EE, CS, Supply Chain, Row B"),
+            Triple("Dow Chemical", 178, "ChemE, Chemistry, MSE, ME, EnvE, Row B"),
+            Triple("Caterpillar", 205, "ME, ECE, CS, MET, Accounting, Row C"),
+            Triple("General Motors", 238, "GM, ECE, ME, CS, Software, Finance, Row D"),
+            Triple("Oshkosh Corp", 264, "ME, EE, CS, Industrial, Business, Row D")
         )
     }
 
-    val filtered = companies.filter { (name, _) ->
-        searchText.isBlank() || name.contains(searchText, ignoreCase = true)
+    val filtered = remember(companies, searchText) {
+        LociKeywordSearch.filterAndRank(companies, searchText) { (name, booth, majors) ->
+            LociKeywordSearch.buildIndex(
+                primary = name,
+                secondary = "Booth $booth $majors SDC Multipurpose Room",
+                keywords = "career fair employer company hiring booth"
+            )
+        }
     }
 
     Scaffold(
@@ -350,7 +357,7 @@ fun CareerFairScreen(onClose: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(filtered, key = { it.first }) { (company, booth) ->
+                items(filtered, key = { it.first }) { (company, booth, _) ->
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = Color.White,
@@ -847,11 +854,13 @@ fun DirectoryContactsScreen(
         if (q.isEmpty()) {
             contacts
         } else {
-            contacts.filter { c ->
-                c.name.contains(q, ignoreCase = true) ||
-                    c.department.contains(q, ignoreCase = true) ||
-                    c.role.contains(q, ignoreCase = true) ||
-                    (c.office ?: "").contains(q, ignoreCase = true)
+            LociKeywordSearch.filterAndRank(contacts, q) { c ->
+                val extraKw = LociKeywordSearch.personExtraKeywords(name = c.name, email = c.email, fac = null)
+                LociKeywordSearch.buildIndex(
+                    primary = c.name,
+                    secondary = "${c.role} ${c.department} ${c.office.orEmpty()} ${c.email} ${c.phone}",
+                    keywords = extraKw
+                )
             }
         }
     }

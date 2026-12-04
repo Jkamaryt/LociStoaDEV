@@ -17,6 +17,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -41,8 +42,7 @@ enum class GavinPeopleSubView(val id: String, val label: String) {
 
 enum class GavinPlanMode(val id: String, val label: String) {
     TASKS("tasks", "Tasks"),
-    TIMES("times", "My classes"),
-    PERIODS("periods", "Periods")
+    TIMES("times", "My classes")
 }
 
 enum class GavinMapViewMode(val id: String, val label: String) {
@@ -58,6 +58,449 @@ enum class GavinActiveSheet {
     SEARCH
 }
 
+object LociKeywordSearch {
+    data class IndexedItem(
+        val primaryNorm: String,
+        val allNorm: String,
+        val primaryTokens: List<String>,
+        val allTokens: List<String>
+    )
+
+    private val combiningMarksRegex = Regex("\\p{InCombiningDiacriticalMarks}+")
+
+    private val synonymGroups: List<List<String>> = listOf(
+        listOf("jeff", "jeffrey", "jeffery"),
+        listOf("bill", "billy", "will", "willy", "william"),
+        listOf("bob", "bobby", "rob", "robbie", "robert"),
+        listOf("mike", "mikey", "michael"),
+        listOf("chris", "kit", "christopher", "christina", "christine"),
+        listOf("dan", "danny", "daniel"),
+        listOf("dave", "davy", "david"),
+        listOf("jim", "jimmy", "jamie", "james"),
+        listOf("joe", "joey", "joseph"),
+        listOf("jon", "john", "johnny", "jonathan"),
+        listOf("matt", "matthew"),
+        listOf("nick", "nicky", "nicholas"),
+        listOf("pat", "patty", "patrick", "patricia"),
+        listOf("rich", "rick", "ricky", "dick", "richard"),
+        listOf("ron", "ronny", "ronald"),
+        listOf("sam", "sammy", "samuel", "samantha"),
+        listOf("steve", "steven", "stephen"),
+        listOf("tim", "timmy", "timothy"),
+        listOf("tom", "tommy", "thomas"),
+        listOf("tony", "anthony"),
+        listOf("alex", "alexander", "alexandra"),
+        listOf("ben", "benny", "benjamin"),
+        listOf("charlie", "chuck", "charles"),
+        listOf("ed", "eddie", "edward"),
+        listOf("greg", "gregory"),
+        listOf("jen", "jenny", "jennifer"),
+        listOf("josh", "joshua"),
+        listOf("kate", "katie", "kathy", "katherine", "kathryn", "kathleen"),
+        listOf("liz", "beth", "lizzy", "elizabeth"),
+        listOf("andy", "drew", "andrew"),
+        listOf("ken", "kenny", "kenneth"),
+        listOf("larry", "lawrence"),
+        listOf("ted", "teddy", "theodore"),
+        listOf("bernie", "bernard"),
+        listOf("jerry", "gerald", "jerome"),
+        listOf("al", "alan", "allen", "albert"),
+        listOf("doug", "douglas"),
+        listOf("phil", "phillip", "philip"),
+        listOf("ray", "raymond"),
+        listOf("fred", "frederick"),
+        listOf("max", "maxwell"),
+        listOf("zach", "zack", "zachary"),
+        listOf("nate", "nathan", "nathaniel"),
+        listOf("gabe", "gabriel"),
+        listOf("brad", "bradley"),
+        listOf("bryan", "brian"),
+        listOf("steph", "stephanie"),
+        listOf("becky", "rebecca"),
+        listOf("maggie", "meg", "margaret"),
+        listOf("sue", "susan", "suzanne"),
+        listOf("debbie", "deb", "deborah", "debra"),
+        listOf("cindy", "cynthia"),
+        listOf("vicky", "victoria"),
+        listOf("mandy", "amanda"),
+        listOf("prof", "professor", "faculty", "instructor"),
+        listOf("dr", "doctor", "professor"),
+        listOf("bldg", "building", "hall"),
+        listOf("rm", "room", "office"),
+        listOf("tutor", "tutoring", "coaching", "learning"),
+        listOf("dept", "department"),
+        listOf("club", "org", "organization", "society"),
+        listOf("dorm", "housing", "residence"),
+        listOf("math", "mathematics", "ma"),
+        listOf("chem", "chemistry", "ch"),
+        listOf("phys", "physics", "ph"),
+        listOf("bio", "biology", "biological", "bl"),
+        listOf("psych", "psychology", "psy"),
+        listOf("econ", "economics", "ec"),
+        listOf("acct", "accounting", "acc"),
+        listOf("bus", "business", "cob"),
+        listOf("eng", "engineering"),
+        listOf("comp", "computing", "computer")
+    )
+
+    private val synonymMap: Map<String, List<String>> = buildMap {
+        for (group in synonymGroups) {
+            for (word in group) {
+                val list = getOrPut(word) { mutableListOf() } as MutableList<String>
+                for (sibling in group) {
+                    if (sibling != word && !list.contains(sibling)) {
+                        list.add(sibling)
+                    }
+                }
+            }
+        }
+    }
+
+    private val campusAliasRules: List<Pair<String, String>> = listOf(
+        "management information systems" to "mis business analytics cob",
+        "computer science" to "cs cclc computing",
+        "electrical and computer engineering" to "ece ee cpe",
+        "electrical & computer engineering" to "ece ee cpe",
+        "mechanical & aerospace engineering" to "meem me mae",
+        "mechanical engineering" to "meem me mae",
+        "r. l. smith" to "meem rl smith",
+        "r l smith" to "meem rl smith",
+        "chemical engineering" to "cheme cm chem",
+        "chemsci" to "chem sci chemical sciences ch cm",
+        "chemical sciences" to "chemsci chem ch cm",
+        "biomedical engineering" to "bme hstem",
+        "civil, environmental" to "cege cee ce",
+        "civil & environmental" to "cege cee ce",
+        "materials science" to "mse mm",
+        "minerals & materials" to "mm mse",
+        "minerals and materials" to "mm mse",
+        "m&m" to "mm minerals materials",
+        "academic office building" to "aob business",
+        "memorial union building" to "mub union bookstore dining",
+        "administration building" to "admin",
+        "student development complex" to "sdc athletics gym pool arena",
+        "wadsworth" to "wads dorm housing dining",
+        "great lakes research center" to "glrc",
+        "electrical energy resources center" to "eerc",
+        "van pelt" to "library vpol",
+        "rekhi" to "rekhi cs computing",
+        "h-stem" to "hstem bme kip",
+        "hstem" to "h-stem bme kip",
+        "college of business" to "cob bus business",
+        "college of computing" to "coc computing",
+        "college of engineering" to "coe eng engineering",
+        "college of sciences" to "csa",
+        "college of forest" to "cfres forestry noblet",
+        "applied computing" to "ac cns sat eet computing",
+        "engineering fundamentals" to "ef eng dillman",
+        "humanities" to "hu walker",
+        "mathematical sciences" to "ma math fisher",
+        "mathematics" to "ma math",
+        "physics" to "ph fisher",
+        "chemistry" to "ch chem",
+        "biological sciences" to "bl bio biology dow",
+        "psychology" to "psy psych",
+        "accounting" to "acc business",
+        "economics" to "ec econ",
+        "finance" to "fin business",
+        "marketing" to "mkt business",
+        "kinesiology" to "kip hstem",
+        "visual and performing arts" to "vpa art music theatre rozsa walker",
+        "visual & performing arts" to "vpa art music theatre rozsa walker",
+        "social sciences" to "ss aob",
+        "geological" to "ge geo dow",
+        "manufacturing" to "met",
+        "douglass houghton" to "dhh dorm housing",
+        "mcnair" to "dorm housing",
+        "registrar" to "transcript registration enrollment graduation",
+        "financial aid" to "finaid tuition scholarship fafsa bill",
+        "career services" to "resume interview internship coop job",
+        "counseling" to "mental health therapy wellbeing wellness",
+        "public safety" to "police security parking emergency",
+        "information technology" to "it helpdesk wifi huskycard password"
+    )
+
+    fun normalize(text: String): String {
+        if (text.isEmpty()) return ""
+        val decomposed = Normalizer.normalize(text, Normalizer.Form.NFD)
+        return combiningMarksRegex.replace(decomposed, "").lowercase(Locale.ROOT)
+    }
+
+    fun derivedCampusKeywords(normalizedText: String): String {
+        if (normalizedText.isEmpty()) return ""
+        val extras = mutableListOf<String>()
+        for ((needle, kw) in campusAliasRules) {
+            if (normalizedText.contains(needle)) {
+                extras.add(kw)
+            }
+        }
+        return extras.joinToString(" ")
+    }
+
+    fun personExtraKeywords(name: String, email: String, fac: Boolean?): String {
+        val parts = mutableListOf<String>()
+        if (fac != null) {
+            parts.add(if (fac) "faculty professor prof instructor dr" else "staff")
+        }
+        val localRaw = email.substringBefore("@")
+        val local = normalize(localRaw).filter { it.isLetterOrDigit() }
+        if (local.isNotEmpty()) {
+            parts.add(local)
+        }
+        val ignoredWords = setOf(
+            "dr", "ltc", "mr", "ms", "mrs", "prof", "ii", "iii", "iv",
+            "jr", "sr", "phd", "md", "llc", "ncc", "pe"
+        )
+        val nameWords = tokenize(name, includeCollapsed = false).filter { it !in ignoredWords && it.length > 1 }
+        if (nameWords.size >= 2 && local.length >= 4) {
+            val first = nameWords.first()
+            val last = nameWords.last()
+            if (first.first() == local.first()) {
+                val midChar = local[1]
+                val rest = local.substring(2)
+                if (midChar.isLetter() && rest.length >= 2 && (last.startsWith(rest) || rest.startsWith(last))) {
+                    parts.add(midChar.toString())
+                }
+            }
+        }
+        return parts.joinToString(" ")
+    }
+
+    fun tokenize(text: String, includeCollapsed: Boolean): List<String> {
+        val norm = normalize(text)
+        if (norm.isEmpty()) return emptyList()
+        val tokens = mutableListOf<String>()
+        val seen = HashSet<String>()
+
+        fun appendUnique(tok: String) {
+            if (tok.isNotEmpty() && seen.add(tok)) {
+                tokens.add(tok)
+            }
+        }
+
+        for (rawChunk in norm.split(Regex("\\s+"))) {
+            if (rawChunk.isEmpty()) continue
+            val chunk = if (rawChunk.endsWith("'s") || rawChunk.endsWith("’s")) {
+                rawChunk.dropLast(2)
+            } else {
+                rawChunk
+            }
+            val collapsed = chunk.filter { it.isLetterOrDigit() }
+
+            val current = StringBuilder()
+            var pieceCount = 0
+            for (ch in chunk) {
+                when {
+                    ch.isLetterOrDigit() -> current.append(ch)
+                    ch == '\'' || ch == '’' -> Unit
+                    else -> {
+                        if (current.isNotEmpty()) {
+                            appendUnique(current.toString())
+                            pieceCount++
+                            current.setLength(0)
+                        }
+                    }
+                }
+            }
+            if (current.isNotEmpty()) {
+                appendUnique(current.toString())
+                pieceCount++
+            }
+            if (includeCollapsed && pieceCount > 1 && collapsed.isNotEmpty()) {
+                appendUnique(collapsed)
+            }
+        }
+        return tokens
+    }
+
+    fun tokenizeQuery(query: String): List<String> {
+        val norm = normalize(query)
+        if (norm.isEmpty()) return emptyList()
+        val tokens = mutableListOf<String>()
+        val seen = HashSet<String>()
+
+        fun appendUnique(tok: String) {
+            if (tok.isNotEmpty() && seen.add(tok)) {
+                tokens.add(tok)
+            }
+        }
+
+        for (rawChunk in norm.split(Regex("\\s+"))) {
+            if (rawChunk.isEmpty()) continue
+            val chunk = if (rawChunk.endsWith("'s") || rawChunk.endsWith("’s")) {
+                rawChunk.dropLast(2)
+            } else {
+                rawChunk
+            }
+            if (chunk.contains("&")) {
+                val alphaNum = chunk.replace("&", "").filter { it.isLetterOrDigit() }
+                if (alphaNum.isNotEmpty()) {
+                    appendUnique(alphaNum)
+                    continue
+                }
+            }
+            val current = StringBuilder()
+            for (ch in chunk) {
+                when {
+                    ch.isLetterOrDigit() -> current.append(ch)
+                    ch == '\'' || ch == '’' -> Unit
+                    else -> {
+                        if (current.isNotEmpty()) {
+                            appendUnique(current.toString())
+                            current.setLength(0)
+                        }
+                    }
+                }
+            }
+            if (current.isNotEmpty()) {
+                appendUnique(current.toString())
+            }
+        }
+        return tokens
+    }
+
+    fun buildIndex(primary: String, secondary: String = "", keywords: String = ""): IndexedItem {
+        val primaryNorm = normalize(primary)
+        val baseAllNorm = normalize("$primary $secondary $keywords")
+        val campusKw = derivedCampusKeywords(baseAllNorm)
+        val allNorm = if (campusKw.isEmpty()) baseAllNorm else "$baseAllNorm $campusKw"
+        val primaryTokens = tokenize(primaryNorm, includeCollapsed = true)
+        val allTokens = tokenize(allNorm, includeCollapsed = true)
+        return IndexedItem(
+            primaryNorm = primaryNorm,
+            allNorm = allNorm,
+            primaryTokens = primaryTokens,
+            allTokens = allTokens
+        )
+    }
+
+    private fun bestTokenScore(token: String, index: IndexedItem, allowSingleLetterSubstring: Boolean): Int? {
+        var best: Int? = null
+        fun consider(v: Int) {
+            val cur = best
+            if (cur == null || v > cur) best = v
+        }
+
+        for (w in index.primaryTokens) {
+            when {
+                w == token -> {
+                    consider(120)
+                    break
+                }
+                w.startsWith(token) -> consider(if (token.length == 1) 65 else 95)
+                token.length >= 2 && w.contains(token) -> consider(55)
+            }
+        }
+
+        if ((best ?: 0) < 95) {
+            for (w in index.allTokens) {
+                when {
+                    w == token -> {
+                        consider(70)
+                        break
+                    }
+                    w.startsWith(token) -> consider(if (token.length == 1) 35 else 50)
+                    (token.length >= 2 || allowSingleLetterSubstring) && w.contains(token) ->
+                        consider(if (token.length == 1) 15 else 28)
+                }
+            }
+        }
+
+        if ((best ?: 0) < 85) {
+            val synonyms = synonymMap[token]
+            if (synonyms != null) {
+                for (alt in synonyms) {
+                    for (w in index.primaryTokens) {
+                        when {
+                            w == alt -> consider(90)
+                            alt.length >= 4 && w.startsWith(alt) -> consider(75)
+                        }
+                    }
+                    for (w in index.allTokens) {
+                        when {
+                            w == alt -> consider(50)
+                            alt.length >= 4 && w.startsWith(alt) -> consider(35)
+                        }
+                    }
+                }
+            }
+        }
+        return best
+    }
+
+    private fun splitAlphaDigit(token: String): Pair<String, String>? {
+        if (token.length < 4) return null
+        var idx = 0
+        while (idx < token.length && token[idx].isLetter()) idx++
+        val letters = token.substring(0, idx)
+        val rest = token.substring(idx)
+        return if (letters.length >= 2 && rest.length >= 2 && rest.all { it.isDigit() }) {
+            letters to rest
+        } else {
+            null
+        }
+    }
+
+    fun score(query: String, index: IndexedItem): Int? {
+        val qTokens = tokenizeQuery(query)
+        if (qTokens.isEmpty()) return 0
+        val allowSingleSub = qTokens.size >= 3
+
+        var total = 0
+        for (qTok in qTokens) {
+            val direct = bestTokenScore(qTok, index, allowSingleSub)
+            if (direct != null) {
+                total += direct
+            } else {
+                val split = splitAlphaDigit(qTok)
+                if (split != null) {
+                    val s1 = bestTokenScore(split.first, index, false)
+                    val s2 = bestTokenScore(split.second, index, false)
+                    if (s1 != null && s2 != null) {
+                        total += (s1 + s2) / 2
+                    } else {
+                        return null
+                    }
+                } else {
+                    return null
+                }
+            }
+        }
+
+        val qNorm = normalize(query).trim()
+        if (qNorm.isNotEmpty()) {
+            when {
+                index.primaryNorm == qNorm -> total += 300
+                index.primaryNorm.startsWith(qNorm) -> total += 150
+                index.primaryNorm.contains(qNorm) -> total += 80
+                index.allNorm.contains(qNorm) -> total += 30
+            }
+        }
+        return total
+    }
+
+    fun score(query: String, primary: String, secondary: String = "", keywords: String = ""): Int? {
+        if (tokenizeQuery(query).isEmpty()) return 0
+        return score(query, buildIndex(primary, secondary, keywords))
+    }
+
+    fun matches(query: String, primary: String, secondary: String = "", keywords: String = ""): Boolean =
+        score(query, primary, secondary, keywords) != null
+
+    fun <T> filterAndRank(items: List<T>, query: String, indexSelector: (T) -> IndexedItem): List<T> {
+        if (tokenizeQuery(query).isEmpty()) return items
+        val scored = ArrayList<Triple<T, Int, Int>>(items.size)
+        items.forEachIndexed { idx, item ->
+            val s = score(query, indexSelector(item))
+            if (s != null) {
+                scored.add(Triple(item, s, idx))
+            }
+        }
+        scored.sortWith(compareByDescending<Triple<T, Int, Int>> { it.second }.thenBy { it.third })
+        return scored.map { it.first }
+    }
+}
+
 data class GavinPerson(
     val id: Int,
     val name: String,
@@ -69,13 +512,15 @@ data class GavinPerson(
     val level: Int,
     val fac: Boolean,
     val initials: String,
-    val hay: String
+    val hay: String,
+    val searchIndex: LociKeywordSearch.IndexedItem
 )
 
 data class GavinDepartment(
     val name: String,
     val n: Int,
-    val hay: String
+    val hay: String,
+    val searchIndex: LociKeywordSearch.IndexedItem
 ) {
     val countText: String get() = "$n ${if (n == 1) "person" else "people"}"
 }
@@ -96,7 +541,14 @@ data class GavinOffice(
     val departments: List<String>? = null
 ) {
     val hay: String
-        get() = "$name $goHereFor ${(keywords ?: emptyList()).joinToString(" ")} $category".lowercase()
+        get() = "$name $goHereFor ${(keywords ?: emptyList()).joinToString(" ")} $category ${location.orEmpty()} ${email.orEmpty()} ${note.orEmpty()} ${(departments ?: emptyList()).joinToString(" ")}".lowercase()
+
+    val searchIndex: LociKeywordSearch.IndexedItem
+        get() = LociKeywordSearch.buildIndex(
+            primary = name,
+            secondary = "$goHereFor $category ${location.orEmpty()} ${email.orEmpty()} ${note.orEmpty()} ${(departments ?: emptyList()).joinToString(" ")}",
+            keywords = (keywords ?: emptyList()).joinToString(" ")
+        )
 }
 
 data class GavinOrg(
@@ -107,13 +559,17 @@ data class GavinOrg(
     val desc: String,
     val email: String,
     val site: String,
-    val hay: String
+    val hay: String,
+    val searchIndex: LociKeywordSearch.IndexedItem
 )
 
 data class GavinSubject(
     val code: String,
     val name: String
-)
+) {
+    val searchIndex: LociKeywordSearch.IndexedItem
+        get() = LociKeywordSearch.buildIndex(primary = "$code $name")
+}
 
 @Serializable
 data class GavinClassItem(
@@ -176,7 +632,10 @@ data class GavinLingoItem(
     val meaning: String,
     val buildingId: String,
     val details: String
-)
+) {
+    val searchIndex: LociKeywordSearch.IndexedItem
+        get() = LociKeywordSearch.buildIndex(primary = "$term $meaning", secondary = details, keywords = buildingId)
+}
 
 data class GavinFormattedClass(
     val item: GavinClassItem,
@@ -215,7 +674,14 @@ data class GavinLearningCenter(
     val mapBuildingId: String = ""
 ) {
     val hay: String
-        get() = "$name $category $subjectsCovered $building $room ${subjectCodes.joinToString(" ")}".lowercase()
+        get() = "$name $category $subjectsCovered $building $room ${subjectCodes.joinToString(" ")} $contact $howToGetHelp $notes $email".lowercase()
+
+    val searchIndex: LociKeywordSearch.IndexedItem
+        get() = LociKeywordSearch.buildIndex(
+            primary = name,
+            secondary = "$category $subjectsCovered $building $room $contact $howToGetHelp $notes $email",
+            keywords = "${subjectCodes.joinToString(" ")} $mapBuildingId tutoring tutor learning center help"
+        )
 }
 
 @Serializable
@@ -342,7 +808,8 @@ class GavinStore(context: Context) {
                         val rawEmail = row[4].jsonPrimitive.content
                         val email = if (rawEmail.contains("@")) rawEmail else "$rawEmail@mtu.edu"
                         val off = if (rawOffice.isBlank()) (officeByEmail[email.lowercase()] ?: "Not listed") else rawOffice
-                        val ph = phoneByEmail[email.lowercase()] ?: "906-487-1885"
+                        val rawPhone = if (row.size >= 8) row[7].jsonPrimitive.content.trim() else ""
+                        val ph = if (rawPhone.isNotEmpty()) rawPhone else (phoneByEmail[email.lowercase()] ?: "906-487-1885")
                         val level = (row[5] as? JsonPrimitive)?.intOrNull ?: row[5].jsonPrimitive.content.toIntOrNull() ?: 10
                         val facInt = (row[6] as? JsonPrimitive)?.intOrNull ?: row[6].jsonPrimitive.content.toIntOrNull() ?: 0
                         val fac = facInt != 0
@@ -352,7 +819,13 @@ class GavinStore(context: Context) {
                         val firstChar = parts.firstOrNull()?.firstOrNull()?.toString() ?: "?"
                         val lastChar = if (parts.size > 1) (parts.lastOrNull()?.firstOrNull()?.toString() ?: "") else ""
                         val initials = (firstChar + lastChar).uppercase()
-                        val hay = "$name $role $deptName $off".lowercase()
+                        val hay = "$name $role $deptName $off $email $ph".lowercase()
+                        val extraKw = LociKeywordSearch.personExtraKeywords(name = name, email = email, fac = fac)
+                        val pSearchIndex = LociKeywordSearch.buildIndex(
+                            primary = name,
+                            secondary = "$role $deptName $off $email $ph",
+                            keywords = extraKw
+                        )
 
                         pList.add(
                             GavinPerson(
@@ -366,7 +839,8 @@ class GavinStore(context: Context) {
                                 level = level,
                                 fac = fac,
                                 initials = initials,
-                                hay = hay
+                                hay = hay,
+                                searchIndex = pSearchIndex
                             )
                         )
                         counts[deptName] = (counts[deptName] ?: 0) + 1
@@ -374,7 +848,14 @@ class GavinStore(context: Context) {
                 }
                 parsedPeople = pList
                 parsedDepts = counts.keys.sorted().map { dName ->
-                    GavinDepartment(name = dName, n = counts[dName] ?: 0, hay = dName.lowercase())
+                    val metaText = (parsedDeptMeta[dName] ?: emptyList()).joinToString(" ")
+                    val dSearchIndex = LociKeywordSearch.buildIndex(primary = dName, secondary = metaText)
+                    GavinDepartment(
+                        name = dName,
+                        n = counts[dName] ?: 0,
+                        hay = "$dName $metaText".lowercase(),
+                        searchIndex = dSearchIndex
+                    )
                 }
             }
 
@@ -403,6 +884,11 @@ class GavinStore(context: Context) {
                         val email = row[4].jsonPrimitive.content
                         val site = row[5].jsonPrimitive.content
                         cats.add(cat)
+                        val oSearchIndex = LociKeywordSearch.buildIndex(
+                            primary = "$name $shortName",
+                            secondary = "$cat $desc $email",
+                            keywords = "student org club organization"
+                        )
                         oList.add(
                             GavinOrg(
                                 i = idx,
@@ -412,7 +898,8 @@ class GavinStore(context: Context) {
                                 desc = desc,
                                 email = email,
                                 site = site,
-                                hay = "$name $shortName $cat".lowercase()
+                                hay = "$name $shortName $cat $desc $email".lowercase(),
+                                searchIndex = oSearchIndex
                             )
                         )
                     }
@@ -628,18 +1115,65 @@ class GavinStore(context: Context) {
         sheet = null
     }
 
+    var editingClassItem by mutableStateOf<GavinClassItem?>(null)
+
+    fun resolveSubjectCode(rawQuery: String, explicitCode: String? = null): String {
+        val exp = explicitCode?.trim()?.uppercase()
+        if (!exp.isNullOrEmpty()) return exp
+        val raw = rawQuery.trim()
+        if (raw.isEmpty()) return ""
+
+        val dotIdx = raw.indexOf('·')
+        if (dotIdx > 0) {
+            val prefix = raw.substring(0, dotIdx).trim().uppercase()
+            if (prefix.matches(Regex("^[A-Z]{2,6}$"))) return prefix
+        }
+
+        val upper = raw.uppercase()
+        if (upper.matches(Regex("^[A-Z]{2,6}$"))) return upper
+
+        val firstToken = upper.split(Regex("[^A-Z0-9]+")).firstOrNull().orEmpty()
+        if (firstToken.matches(Regex("^[A-Z]{2,6}$")) && subjects.any { it.code.equals(firstToken, ignoreCase = true) }) {
+            return firstToken
+        }
+
+        subjects.firstOrNull { it.name.equals(raw, ignoreCase = true) }?.let { return it.code }
+
+        val partial = LociKeywordSearch.filterAndRank(subjects, raw) { it.searchIndex }
+        if (partial.size == 1) return partial.first().code
+
+        return ""
+    }
+
     fun addClass(subj: String, num: String, days: String, start: String, end: String, loc: String) {
-        classes.add(
-            GavinClassItem(
-                id = System.currentTimeMillis(),
-                subj = subj,
-                num = num,
-                days = days,
-                start = start,
-                end = end,
-                loc = loc.trim()
+        val editTarget = editingClassItem
+        if (editTarget != null) {
+            val idx = classes.indexOfFirst { it.id == editTarget.id }
+            if (idx >= 0) {
+                classes[idx] = GavinClassItem(
+                    id = editTarget.id,
+                    subj = subj,
+                    num = num,
+                    days = days,
+                    start = start,
+                    end = end,
+                    loc = loc.trim()
+                )
+            }
+        } else {
+            classes.add(
+                GavinClassItem(
+                    id = System.currentTimeMillis(),
+                    subj = subj,
+                    num = num,
+                    days = days,
+                    start = start,
+                    end = end,
+                    loc = loc.trim()
+                )
             )
-        )
+        }
+        editingClassItem = null
         persistState()
         sheet = null
     }
@@ -698,6 +1232,13 @@ class GavinStore(context: Context) {
                 time = time,
                 whenText = "$dayText · $time$locSuffix"
             )
+        }
+
+    val nextClassLocationPair: Pair<String, String>?
+        get() {
+            val next = nextClassInfo ?: return null
+            val cls = sortedClasses.firstOrNull { it.code == next.first && it.item.loc.isNotBlank() } ?: return null
+            return cls.code to cls.item.loc
         }
 
     val nextClassInfo: Triple<String, String, String>?
@@ -792,19 +1333,14 @@ class GavinStore(context: Context) {
 
     val filteredDirectoryPeople: List<GavinPerson>
         get() {
-            val dq = dirQuery.trim().lowercase()
-            return people.filter { c ->
-                val matchesRole = (filter == "All") || ((filter == "Faculty") == c.fac)
-                val matchesQuery = dq.isEmpty() || c.hay.contains(dq)
-                matchesRole && matchesQuery
+            val roleFiltered = people.filter { c ->
+                (filter == "All") || ((filter == "Faculty") == c.fac)
             }
+            return LociKeywordSearch.filterAndRank(roleFiltered, dirQuery) { it.searchIndex }
         }
 
     val filteredDepartments: List<GavinDepartment>
-        get() {
-            val dpq = deptQuery.trim().lowercase()
-            return depts.filter { dpq.isEmpty() || it.hay.contains(dpq) }
-        }
+        get() = LociKeywordSearch.filterAndRank(depts, deptQuery) { it.searchIndex }
 
     val currentDeptPeopleGrouped: List<Triple<String, List<GavinPerson>, Boolean>>
         get() {
@@ -824,8 +1360,7 @@ class GavinStore(context: Context) {
 
     val filteredHelpOffices: List<Pair<GavinOffice, Boolean>>
         get() {
-            val hq = helpQuery.trim().lowercase()
-            val matches = offices.filter { hq.isEmpty() || it.hay.contains(hq) }
+            val matches = LociKeywordSearch.filterAndRank(offices, helpQuery) { it.searchIndex }
             return matches.mapIndexed { idx, off ->
                 val showHead = (idx == 0) || (matches[idx - 1].category != off.category)
                 off to showHead
@@ -837,8 +1372,7 @@ class GavinStore(context: Context) {
 
     val filteredLearningCenters: List<Pair<GavinLearningCenter, Boolean>>
         get() {
-            val cq = centerQuery.trim().lowercase()
-            val matches = learningCenters.filter { cq.isEmpty() || it.hay.contains(cq) }
+            val matches = LociKeywordSearch.filterAndRank(learningCenters, centerQuery) { it.searchIndex }
             return matches.mapIndexed { idx, c ->
                 val showHead = (idx == 0) || (matches[idx - 1].category != c.category)
                 c to showHead
@@ -850,12 +1384,10 @@ class GavinStore(context: Context) {
 
     val filteredOrgs: List<GavinOrg>
         get() {
-            val oq = orgQuery.trim().lowercase()
-            return orgs.filter { o ->
-                val matchesCat = (orgCat == "All") || (o.cat == orgCat)
-                val matchesQuery = oq.isEmpty() || o.hay.contains(oq)
-                matchesCat && matchesQuery
+            val catFiltered = orgs.filter { o ->
+                (orgCat == "All") || (o.cat == orgCat)
             }
+            return LociKeywordSearch.filterAndRank(catFiltered, orgQuery) { it.searchIndex }
         }
 
     val currentOrg: GavinOrg?

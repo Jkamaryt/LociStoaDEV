@@ -21,14 +21,16 @@ final class DirectoryViewModel: ObservableObject {
     }
 
     var filteredContacts: [Contact] {
-        guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else {
+        guard !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return contacts
         }
-        return contacts.filter { contact in
-            contact.name.localizedCaseInsensitiveContains(searchText) ||
-            contact.department.localizedCaseInsensitiveContains(searchText) ||
-            contact.role.localizedCaseInsensitiveContains(searchText) ||
-            (contact.office ?? "").localizedCaseInsensitiveContains(searchText)
+        return LociKeywordSearch.filterAndRank(contacts, query: searchText) { contact in
+            let extraKw = LociKeywordSearch.personExtraKeywords(name: contact.name, email: contact.email, fac: nil)
+            return LociKeywordSearch.buildIndex(
+                primary: contact.name,
+                secondary: "\(contact.role) \(contact.department) \(contact.office ?? "") \(contact.email) \(contact.phone)",
+                keywords: extraKw
+            )
         }
     }
 
@@ -71,18 +73,27 @@ final class DirectoryViewModel: ObservableObject {
         Contact(id: "mtu-svc-004", name: "Student Financial Services & Financial Aid", role: "Financial Support", department: "Administration", email: "finaid@mtu.edu", phone: "906-487-2622", office: "Administration Building 103"),
         Contact(id: "mtu-svc-005", name: "Career Services", role: "Career Advising & Co-ops", department: "Student Affairs", email: "career@mtu.edu", phone: "906-487-2313", office: "Administration Building 220"),
         Contact(id: "mtu-svc-006", name: "Center for Student Mental Health and Well-being", role: "Counseling Services", department: "Health & Wellness", email: "counseling@mtu.edu", phone: "906-487-2538", office: "Administration Building 301"),
-        Contact(id: "mtu-svc-007", name: "Public Safety and Police Services", role: "Campus Safety", department: "Public Safety", email: "psps@mtu.edu", phone: "906-487-2216", office: "Widmaier House, 206 MacInnes Dr."),
+        Contact(id: "mtu-svc-007", name: "Public Safety and Police Services", role: "Campus Safety", department: "Public Safety", email: "psps@mtu.edu", phone: "906-487-2216", office: "Harold Meese Center, 1304 E. Houghton Ave"),
         Contact(id: "mtu-svc-008", name: "Information Technology (IT) Service Center", role: "Technical Support & HuskyCard", department: "Information Technology", email: "it-help@mtu.edu", phone: "906-487-1111", office: "Van Pelt and Opie Library 101"),
         Contact(id: "mtu-svc-009", name: "Van Pelt and Opie Library", role: "Library Services", department: "Academic Resources", email: "library@mtu.edu", phone: "906-487-2508", office: "Library Service Center, 1st Floor"),
-        Contact(id: "mtu-svc-010", name: "Residence Education and Housing Services", role: "Campus Housing", department: "Student Affairs", email: "housing@mtu.edu", phone: "906-487-2682", office: "Wadsworth Hall 153"),
+        Contact(id: "mtu-svc-010", name: "Residence Education and Housing Services", role: "Campus Housing", department: "Student Affairs", email: "housing@mtu.edu", phone: "906-487-2682", office: "Wadsworth Hall 153W"),
         Contact(id: "mtu-svc-011", name: "Student Leadership and Involvement", role: "Student Orgs & Greek Life", department: "Student Affairs", email: "activities@mtu.edu", phone: "906-487-1963", office: "Memorial Union Building 112"),
         Contact(id: "mtu-svc-012", name: "Student Disability Services", role: "Accessibility Support", department: "Dean of Students", email: "sds@mtu.edu", phone: "906-487-2345", office: "Administration Building 130"),
         Contact(id: "mtu-svc-013", name: "International Programs and Services", role: "International Support", department: "Global Campus & Study Abroad", email: "ips@mtu.edu", phone: "906-487-2160", office: "Administration Building 200"),
-        Contact(id: "mtu-svc-014", name: "Graduate School Office", role: "Graduate Programs", department: "Graduate School", email: "gradschool@mtu.edu", phone: "906-487-2327", office: "Administration Building 414"),
-        Contact(id: "mtu-svc-015", name: "Undergraduate Admissions", role: "Admissions Office", department: "Enrollment", email: "admissions@mtu.edu", phone: "906-487-2335", office: "McAllister Welcome Center"),
+        Contact(id: "mtu-svc-014", name: "Graduate School Office", role: "Graduate Programs", department: "Graduate School", email: "gradschool@mtu.edu", phone: "906-487-2815", office: "Administration Building 414"),
+        Contact(id: "mtu-svc-015", name: "Undergraduate Admissions", role: "Admissions Office", department: "Enrollment", email: "mtu4u@mtu.edu", phone: "906-487-2335", office: "McAllister Welcome Center, MUB"),
         Contact(id: "mtu-svc-016", name: "Transportation & Parking Services", role: "Parking Permits & Transit", department: "Auxiliary Services", email: "parking@mtu.edu", phone: "906-487-1441", office: "Administration Building 100"),
         Contact(id: "mtu-svc-017", name: "Student Development Complex (SDC)", role: "Athletics & Recreation", department: "Athletics", email: "sdc@mtu.edu", phone: "906-487-2578", office: "Student Development Complex"),
         Contact(id: "mtu-svc-018", name: "Human Resources Office", role: "Campus Employment & HR", department: "Human Resources", email: "hr-help@mtu.edu", phone: "906-487-2280", office: "Lakeshore Center, 2nd Floor"),
+        Contact(id: "mtu-svc-019", name: "Ombuds Office", role: "Confidential Conflict Resolution", department: "Ombuds Office", email: "speters@mtu.edu", phone: "906-487-2391", office: "Academic Office Building 219"),
+        Contact(id: "mtu-svc-020", name: "Center for Diversity and Inclusion", role: "Student Belonging & Support", department: "Student Affairs", email: "studentaffairs@mtu.edu", phone: "906-487-2212", office: "Administration Building 134"),
+        Contact(id: "mtu-svc-021", name: "HuskyFAN Food Pantry", role: "Campus Food Pantry", department: "Dean of Students", email: "huskyfan@mtu.edu", phone: "906-487-2212", office: "Fisher Hall, 1st Floor (across from Rm 135)"),
+        Contact(id: "mtu-eng-001", name: "Michelle Scherer", role: "Dean, College of Engineering", department: "College of Engineering", email: "scherer@mtu.edu", phone: "906-487-2721", office: "M&M 701"),
+        Contact(id: "mtu-eng-002", name: "Jason R. Blough", role: "Chair and Distinguished Professor", department: "Mechanical & Aerospace Engineering", email: "jrblough@mtu.edu", phone: "906-487-1020", office: "R. L. Smith 808"),
+        Contact(id: "mtu-eng-003", name: "M. Emin Kutay", role: "Department Chair", department: "Civil, Environmental & Geospatial Engineering", email: "kutay@mtu.edu", phone: "906-487-1525", office: "Dow 871"),
+        Contact(id: "mtu-eng-004", name: "Jingfeng Jiang", role: "Professor and Department Chair", department: "Biomedical Engineering", email: "jjiang1@mtu.edu", phone: "906-487-1943", office: "HSTEM 339A"),
+        Contact(id: "mtu-eng-005", name: "John L. Irwin", role: "Professor and Department Chair", department: "Manufacturing & Mechanical Engineering Technology", email: "jlirwin@mtu.edu", phone: "906-487-2525", office: "EERC 425A"),
+        Contact(id: "mtu-eng-006", name: "Amber Kemppainen", role: "Associate Chair", department: "Engineering Fundamentals", email: "amber@mtu.edu", phone: "906-487-2193", office: "Dillman 112B"),
         Contact(id: "mtu-cs-001", name: "Zhenlin Wang", role: "Professor and Department Chair", department: "Computer Science", email: "zlwang@mtu.edu", phone: "906-487-2187", office: "Rekhi Hall 322"),
         Contact(id: "mtu-cs-002", name: "Denise Landsberg", role: "Academic Advisor", department: "Computer Science", email: "dllandsb@mtu.edu", phone: "906-487-3643", office: "Rekhi Hall 322"),
         Contact(id: "mtu-cs-003", name: "Janna Chittick", role: "Department Coordinator", department: "Computer Science", email: "zyesmukh@mtu.edu", phone: "906-487-1833", office: "Rekhi Hall 322"),

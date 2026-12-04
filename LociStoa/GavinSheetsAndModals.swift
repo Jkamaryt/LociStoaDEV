@@ -555,10 +555,25 @@ struct GavinAddTaskSheetView: View {
     }
 }
 
-// MARK: - 4. Add Class Sheet (showClass)
+// MARK: - 4. Add / Edit Class Sheet (showClass)
 struct GavinAddClassSheetView: View {
     @ObservedObject var store: LociStoaStore
     private var theme: LociTheme { store.theme }
+    
+    private var isEditing: Bool { store.editingClassId != nil }
+    private var resolvedCode: String { store.resolvedSubjectCode() }
+    
+    private func applyDayPreset(_ codes: [String]) {
+        for d in LociStoaStore.daysInfo {
+            store.cDays[d.code] = codes.contains(d.code)
+        }
+        store.cErr = ""
+    }
+    
+    private func isDayPresetActive(_ codes: [String]) -> Bool {
+        let active = LociStoaStore.daysInfo.map(\.code).filter { store.cDays[$0] == true }
+        return active == codes
+    }
     
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -571,7 +586,7 @@ struct GavinAddClassSheetView: View {
                 
                 // Header
                 HStack {
-                    Text("Add class")
+                    Text(isEditing ? "Edit class" : "Add class")
                         .font(LociFont.display(24, weight: .heavy))
                         .foregroundColor(theme.ink)
                     Spacer()
@@ -590,54 +605,109 @@ struct GavinAddClassSheetView: View {
                     .buttonStyle(.plain)
                 }
                 
-                // Subject Input + Autocomplete Chips
+                // Subject Input + Live Resolution Badge + Autocomplete / Popular Quick-Pick Chips
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("SUBJECT")
-                        .font(LociFont.sans(12, weight: .bold))
-                        .tracking(0.96)
-                        .foregroundColor(theme.sub)
-                    
-                    TextField("Type a code or name, like MIS", text: Binding(
-                        get: { store.cSubjQuery },
-                        set: { newVal in
-                            store.cSubjQuery = newVal
-                            store.cSubj = nil
+                    HStack {
+                        Text("SUBJECT")
+                            .font(LociFont.sans(12, weight: .bold))
+                            .tracking(0.96)
+                            .foregroundColor(theme.sub)
+                        Spacer()
+                        if !resolvedCode.isEmpty {
+                            HStack(spacing: 4) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text("\(resolvedCode) · \(store.subjName(for: resolvedCode))")
+                                    .font(LociFont.sans(11.5, weight: .bold))
+                                    .lineLimit(1)
+                            }
+                            .foregroundColor(Color(hex: 0x1B6E3A))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(Color(hex: 0xE6F6EC))
+                            .clipShape(Capsule())
                         }
-                    ))
-                    .font(LociFont.sans(16))
-                    .foregroundColor(theme.ink)
+                    }
+                    
+                    HStack(spacing: 8) {
+                        TextField("Code or name (e.g. MIS, CS 1121)", text: Binding(
+                            get: { store.cSubjQuery },
+                            set: { store.updateSubjectQuery($0) }
+                        ))
+                        .font(LociFont.sans(16))
+                        .foregroundColor(theme.ink)
+                        .autocorrectionDisabled(true)
+                        #if os(iOS)
+                        .textInputAutocapitalization(.characters)
+                        #endif
+                        
+                        if !store.cSubjQuery.isEmpty {
+                            Button(action: {
+                                store.cSubj = nil
+                                store.cSubjQuery = ""
+                                store.cErr = ""
+                            }) {
+                                LociIcon(kind: .close, size: 15, lineWidth: 2.2, color: theme.sub)
+                                    .frame(width: 28, height: 28)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                     .padding(.horizontal, 14)
-                    .frame(height: 52)
+                    .frame(height: 50)
                     .background(Color.white)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(theme.strong, lineWidth: 1.5)
+                            .stroke(resolvedCode.isEmpty ? theme.strong : theme.accent, lineWidth: 1.5)
                     )
                     
                     let matches = store.subjectAutocompleteMatches
                     if !matches.isEmpty {
-                        LociFlowLayout(spacing: 8, lineSpacing: 8) {
+                        LociFlowLayout(spacing: 6, lineSpacing: 6) {
                             ForEach(matches) { m in
+                                let isMatchSelected = (resolvedCode == m.code)
                                 Button(action: {
-                                    store.cSubj = m.code
-                                    store.cSubjQuery = "\(m.code) · \(m.name)"
-                                    store.cErr = ""
+                                    store.selectSubject(m)
                                 }) {
-                                    Text("\(m.code) · \(m.name)")
-                                        .font(LociFont.sans(14, weight: .semibold))
-                                        .foregroundColor(theme.ink)
-                                        .padding(.horizontal, 14)
-                                        .padding(.vertical, 6)
-                                        .frame(minHeight: 44)
-                                        .background(Color.white)
-                                        .clipShape(Capsule())
-                                        .overlay(
-                                            Capsule()
-                                                .stroke(theme.strong, lineWidth: 1.5)
-                                        )
+                                    HStack(spacing: 5) {
+                                        Text(m.code)
+                                            .font(LociFont.sans(13, weight: .heavy))
+                                        Text("· \(m.name)")
+                                            .font(LociFont.sans(13, weight: .medium))
+                                            .lineLimit(1)
+                                    }
+                                    .foregroundColor(isMatchSelected ? .white : theme.ink)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(isMatchSelected ? theme.accent : theme.tint.opacity(0.65))
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(isMatchSelected ? theme.accent : theme.line, lineWidth: 1)
+                                    )
                                 }
                                 .buttonStyle(.plain)
+                            }
+                        }
+                    } else if store.cSubjQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !store.popularSubjects.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(store.popularSubjects) { m in
+                                    Button(action: {
+                                        store.selectSubject(m)
+                                    }) {
+                                        Text(m.code)
+                                            .font(LociFont.sans(12.5, weight: .bold))
+                                            .foregroundColor(theme.ink)
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 6)
+                                            .background(theme.tint)
+                                            .clipShape(Capsule())
+                                            .overlay(Capsule().stroke(theme.line, lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
                             }
                         }
                     }
@@ -650,28 +720,53 @@ struct GavinAddClassSheetView: View {
                         .tracking(0.96)
                         .foregroundColor(theme.sub)
                     
-                    TextField("4000", text: $store.cNum)
-                        .font(LociFont.sans(16))
-                        .foregroundColor(theme.ink)
-                        #if os(iOS)
-                        .keyboardType(.numbersAndPunctuation)
-                        #endif
-                        .padding(.horizontal, 14)
-                        .frame(height: 52)
-                        .background(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(theme.strong, lineWidth: 1.5)
-                        )
+                    TextField("e.g. 4000 or 1121", text: Binding(
+                        get: { store.cNum },
+                        set: {
+                            store.cNum = $0
+                            store.cErr = ""
+                        }
+                    ))
+                    .font(LociFont.sans(16))
+                    .foregroundColor(theme.ink)
+                    .autocorrectionDisabled(true)
+                    #if os(iOS)
+                    .keyboardType(.numbersAndPunctuation)
+                    #endif
+                    .padding(.horizontal, 14)
+                    .frame(height: 50)
+                    .background(Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(theme.strong, lineWidth: 1.5)
+                    )
                 }
                 
-                // Days 5-Column Grid
+                // Days 5-Column Grid + Quick Presets (MWF / Tue-Thu / Mon-Fri)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("DAYS")
-                        .font(LociFont.sans(12, weight: .bold))
-                        .tracking(0.96)
-                        .foregroundColor(theme.sub)
+                    HStack {
+                        Text("DAYS")
+                            .font(LociFont.sans(12, weight: .bold))
+                            .tracking(0.96)
+                            .foregroundColor(theme.sub)
+                        Spacer()
+                        HStack(spacing: 6) {
+                            ForEach([("MWF", ["M", "W", "F"]), ("Tue/Thu", ["T", "R"]), ("M–F", ["M", "T", "W", "R", "F"])], id: \.0) { preset in
+                                let on = isDayPresetActive(preset.1)
+                                Button(action: { applyDayPreset(preset.1) }) {
+                                    Text(preset.0)
+                                        .font(LociFont.sans(11.5, weight: .bold))
+                                        .foregroundColor(on ? .white : theme.accent)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .background(on ? theme.accent : theme.tint)
+                                        .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
                     
                     HStack(spacing: 8) {
                         ForEach(LociStoaStore.daysInfo, id: \.code) { d in
@@ -684,7 +779,7 @@ struct GavinAddClassSheetView: View {
                                     .font(LociFont.sans(14, weight: .bold))
                                     .foregroundColor(isOn ? .white : theme.ink)
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 48)
+                                    .frame(height: 46)
                                     .background(isOn ? theme.ink : Color.white)
                                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                                     .overlay(
@@ -697,45 +792,119 @@ struct GavinAddClassSheetView: View {
                     }
                 }
                 
-                // Starts & Ends Time Pickers / Inputs
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("STARTS")
-                            .font(LociFont.sans(12, weight: .bold))
-                            .tracking(0.96)
-                            .foregroundColor(theme.sub)
+                // Starts & Ends Time Pickers + Quick Duration Presets
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("STARTS")
+                                .font(LociFont.sans(12, weight: .bold))
+                                .tracking(0.96)
+                                .foregroundColor(theme.sub)
+                            
+                            GavinTimeFieldBox(timeString: Binding(
+                                get: { store.cStart },
+                                set: { newStart in
+                                    let prevDur = max(50, LociStoaStore.mins(store.cEnd) - LociStoaStore.mins(store.cStart))
+                                    store.cStart = newStart
+                                    if LociStoaStore.mins(store.cEnd) <= LociStoaStore.mins(newStart) {
+                                        store.applyClassDuration(minutes: prevDur)
+                                    }
+                                    store.cErr = ""
+                                }
+                            ), theme: theme)
+                        }
                         
-                        GavinTimeFieldBox(timeString: $store.cStart, theme: theme)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("ENDS")
+                                .font(LociFont.sans(12, weight: .bold))
+                                .tracking(0.96)
+                                .foregroundColor(theme.sub)
+                            
+                            GavinTimeFieldBox(timeString: Binding(
+                                get: { store.cEnd },
+                                set: {
+                                    store.cEnd = $0
+                                    store.cErr = ""
+                                }
+                            ), theme: theme)
+                        }
                     }
                     
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("ENDS")
-                            .font(LociFont.sans(12, weight: .bold))
-                            .tracking(0.96)
+                    HStack(spacing: 6) {
+                        Text("Length:")
+                            .font(LociFont.sans(11.5, weight: .semibold))
                             .foregroundColor(theme.sub)
-                        
-                        GavinTimeFieldBox(timeString: $store.cEnd, theme: theme)
+                        let currentDur = LociStoaStore.mins(store.cEnd) - LociStoaStore.mins(store.cStart)
+                        ForEach([(50, "50m"), (75, "1h 15m"), (110, "1h 50m"), (170, "Lab 2h 50m")], id: \.0) { mins, label in
+                            let active = (currentDur == mins)
+                            Button(action: { store.applyClassDuration(minutes: mins) }) {
+                                Text(label)
+                                    .font(LociFont.sans(11.5, weight: .bold))
+                                    .foregroundColor(active ? .white : theme.ink)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(active ? theme.accent : theme.tint)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
                 
-                // Building and Room (Optional)
+                // Building and Room (Optional) + Campus Building/Room Autocomplete
                 VStack(alignment: .leading, spacing: 8) {
                     Text("BUILDING AND ROOM (OPTIONAL)")
                         .font(LociFont.sans(12, weight: .bold))
                         .tracking(0.96)
                         .foregroundColor(theme.sub)
                     
-                    TextField("Fisher 135", text: $store.cLoc)
-                        .font(LociFont.sans(16))
-                        .foregroundColor(theme.ink)
-                        .padding(.horizontal, 14)
-                        .frame(height: 52)
-                        .background(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(theme.strong, lineWidth: 1.5)
-                        )
+                    HStack(spacing: 8) {
+                        TextField("e.g. AOB 201, Rekhi 214, Fisher 135", text: $store.cLoc)
+                            .font(LociFont.sans(16))
+                            .foregroundColor(theme.ink)
+                            .autocorrectionDisabled(true)
+                        if !store.cLoc.isEmpty {
+                            Button(action: { store.cLoc = "" }) {
+                                LociIcon(kind: .close, size: 15, lineWidth: 2.2, color: theme.sub)
+                                    .frame(width: 28, height: 28)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(height: 50)
+                    .background(Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(theme.strong, lineWidth: 1.5)
+                    )
+                    
+                    let locMatches = store.locationAutocompleteMatches
+                    if !locMatches.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(locMatches, id: \.self) { suggestion in
+                                    Button(action: {
+                                        store.cLoc = suggestion
+                                    }) {
+                                        HStack(spacing: 4) {
+                                            LociIcon(kind: .mapPin, size: 12, lineWidth: 2.2, color: theme.accent)
+                                            Text(suggestion)
+                                                .font(LociFont.sans(12.5, weight: .semibold))
+                                                .foregroundColor(theme.ink)
+                                        }
+                                        .padding(.horizontal, 11)
+                                        .padding(.vertical, 6)
+                                        .background(theme.tint)
+                                        .clipShape(Capsule())
+                                        .overlay(Capsule().stroke(theme.line, lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
                 }
                 
                 // Validation Error Alert
@@ -754,7 +923,7 @@ struct GavinAddClassSheetView: View {
                 Button(action: {
                     store.saveClass()
                 }) {
-                    Text("Save class")
+                    Text(isEditing ? "Save changes" : "Save class")
                         .font(LociFont.sans(16, weight: .bold))
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
@@ -1506,18 +1675,18 @@ struct AskLociStoaChatbotView: View {
                     }
                 )
             )
-        } else if lower.contains("friday") || lower.contains("period") || lower.contains("schedule") {
+        } else if lower.contains("friday") || lower.contains("class") || lower.contains("schedule") {
             messages.append(
                 LociChatMessage(
                     isUser: false,
-                    text: "Michigan Tech runs 8 standard class periods from 08:30 to 03:22, with an adjusted Period 1 bell on Fridays (08:30 - 09:17).",
-                    actionLabel: "View Period Schedule",
+                    text: "You can add, edit, and map all of your Michigan Tech classes in the Planner → My classes tab. Your upcoming class also appears automatically on the Home screen.",
+                    actionLabel: "Open My Classes",
                     action: {
-                        store.go(.planner, planMode: .periods)
+                        store.go(.planner, planMode: .times)
                     }
                 )
             )
-        } else if let matchedPerson = store.people.first(where: { $0.hay.contains(lower) || lower.contains($0.name.lowercased()) }) {
+        } else if let matchedPerson = matchPersonForPrompt(prompt) {
             messages.append(
                 LociChatMessage(
                     isUser: false,
@@ -1553,6 +1722,18 @@ struct AskLociStoaChatbotView: View {
             )
         }
     }
+    
+    private func matchPersonForPrompt(_ prompt: String) -> GavinPerson? {
+        let stopWords: Set<String> = [
+            "where", "is", "are", "who", "what", "find", "locate", "office", "room",
+            "contact", "email", "phone", "number", "for", "of", "the", "a", "an",
+            "my", "can", "you", "tell", "me", "about", "how", "do", "i", "reach"
+        ]
+        let cleanedTokens = LociKeywordSearch.tokenizeQuery(prompt).filter { !stopWords.contains($0) }
+        let searchPrompt = cleanedTokens.isEmpty ? prompt : cleanedTokens.joined(separator: " ")
+        guard !searchPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return LociKeywordSearch.filterAndRank(store.people, query: searchPrompt, index: \.searchIndex).first
+    }
 }
 
 // MARK: - 9. Campus Nomenclature & Lingo View (Original DashboardSheet.nomenclature styled in Gavin UI)
@@ -1564,11 +1745,7 @@ struct CampusNomenclatureView: View {
     private var theme: LociTheme { store.theme }
     
     private var filteredLingo: [GavinLingoItem] {
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return LociStoaStore.campusLingo }
-        return LociStoaStore.campusLingo.filter {
-            "\($0.term) \($0.meaning) \($0.details)".lowercased().contains(q)
-        }
+        LociKeywordSearch.filterAndRank(LociStoaStore.campusLingo, query: searchText, index: \.searchIndex)
     }
     
     var body: some View {

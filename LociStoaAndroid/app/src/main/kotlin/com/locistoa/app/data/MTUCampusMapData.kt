@@ -203,17 +203,18 @@ data class MTUFloorLevel(
 
     fun landmarks(building: MTUBuilding): List<MTUFloorLandmark> {
         val items = mutableListOf(
-            MTUFloorLandmark(id = "lm-elev", title = "Elevator", kind = MTUFloorLandmarkKind.ELEVATOR, point = elevatorPoint),
-            MTUFloorLandmark(id = "lm-stairs-s", title = "South Stairs", kind = MTUFloorLandmarkKind.STAIRS, point = NormalizedPoint(elevatorPoint.x, min(0.87f, elevatorPoint.y + 0.08f))),
-            MTUFloorLandmark(id = "lm-stairs-n", title = "North Stairs", kind = MTUFloorLandmarkKind.STAIRS, point = NormalizedPoint(0.45f, 0.16f)),
-            MTUFloorLandmark(id = "lm-rest", title = "Restrooms", kind = MTUFloorLandmarkKind.RESTROOM, point = NormalizedPoint(0.45f, 0.38f)),
-            MTUFloorLandmark(id = "lm-water", title = "Water / Refill", kind = MTUFloorLandmarkKind.WATER, point = NormalizedPoint(0.45f, 0.54f))
+            MTUFloorLandmark(id = "lm-stairs-n", title = "N. Stairs", kind = MTUFloorLandmarkKind.STAIRS, point = NormalizedPoint(0.455f, 0.16f)),
+            MTUFloorLandmark(id = "lm-rest", title = "Restrooms", kind = MTUFloorLandmarkKind.RESTROOM, point = NormalizedPoint(0.455f, 0.36f)),
+            MTUFloorLandmark(id = "lm-water", title = "Water", kind = MTUFloorLandmarkKind.WATER, point = NormalizedPoint(0.455f, 0.52f)),
+            MTUFloorLandmark(id = "lm-elev", title = "Elevator", kind = MTUFloorLandmarkKind.ELEVATOR, point = NormalizedPoint(elevatorPoint.x, min(0.70f, elevatorPoint.y)))
         )
         if (levelCode == "1F" || levelCode == "GF") {
-            items.add(MTUFloorLandmark(id = "lm-door", title = "Main Lobby Entrance", kind = MTUFloorLandmarkKind.ENTRANCE, point = NormalizedPoint(0.46f, 0.90f)))
+            items.add(MTUFloorLandmark(id = "lm-door", title = "Main Entry", kind = MTUFloorLandmarkKind.ENTRANCE, point = NormalizedPoint(0.455f, 0.87f)))
+        } else {
+            items.add(MTUFloorLandmark(id = "lm-stairs-s", title = "S. Stairs", kind = MTUFloorLandmarkKind.STAIRS, point = NormalizedPoint(0.455f, 0.86f)))
         }
         if (building.hasSkywalkAccess && (levelCode == "1F" || levelCode == "2F")) {
-            items.add(MTUFloorLandmark(id = "lm-sky", title = "Skywalk Connector", kind = MTUFloorLandmarkKind.SKYWALK, point = NormalizedPoint(0.11f, 0.50f)))
+            items.add(MTUFloorLandmark(id = "lm-sky", title = "Skywalk", kind = MTUFloorLandmarkKind.SKYWALK, point = NormalizedPoint(0.11f, 0.50f)))
         }
         return items
     }
@@ -239,12 +240,12 @@ data class MTUFloorLevel(
         }
 
         val crossY = if (abs(start.y - northCrossHallY) < abs(start.y - southCrossHallY)) {
-            start.y
+            northCrossHallY
         } else {
             southCrossHallY
         }
 
-        if (abs(start.y - crossY) > 0.02f) {
+        if (abs(start.y - crossY) > 0.015f) {
             pts.add(NormalizedPoint(start.x, crossY))
         }
         pts.add(NormalizedPoint(targetSpineX, crossY))
@@ -1908,6 +1909,40 @@ object MTUCampusData {
             )
         )
     )
+
+    fun matchLocation(locationText: String): BuildingRoomMatch? {
+        val trimmed = locationText.trim()
+        if (trimmed.isEmpty()) return null
+        for (building in buildings) {
+            val matchesName =
+                building.matchingOfficePrefixes.any { trimmed.contains(it, ignoreCase = true) } ||
+                    trimmed.contains(building.shortName, ignoreCase = true) ||
+                    trimmed.contains(building.name, ignoreCase = true) ||
+                    trimmed.contains(building.id, ignoreCase = true)
+            if (matchesName) {
+                for (floor in building.floors) {
+                    val roomMatch = floor.rooms.firstOrNull { room ->
+                        val cleanNum = room.roomNumber.replace("Rm ", "").trim()
+                        cleanNum.isNotEmpty() && trimmed.contains(cleanNum, ignoreCase = true)
+                    }
+                    if (roomMatch != null) {
+                        return BuildingRoomMatch(building, floor.levelCode, roomMatch)
+                    }
+                }
+                val digits = trimmed.split(Regex("[^0-9]+")).firstOrNull { it.length == 3 }
+                if (digits != null) {
+                    val floorCode = "${digits.first()}F"
+                    val floor = building.floors.firstOrNull { it.levelCode == floorCode }
+                    if (floor != null) {
+                        return BuildingRoomMatch(building, floor.levelCode, floor.rooms.firstOrNull())
+                    }
+                }
+                val fallbackFloor = building.floors.firstOrNull()
+                return BuildingRoomMatch(building, fallbackFloor?.levelCode, fallbackFloor?.rooms?.firstOrNull())
+            }
+        }
+        return null
+    }
 
     fun matchBuilding(contact: Contact): BuildingRoomMatch? {
         val office = contact.office ?: return null

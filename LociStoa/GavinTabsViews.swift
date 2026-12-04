@@ -391,8 +391,8 @@ struct GavinHomeTabView: View {
             ("Directory Contacts", "Server Sync & Office Locator", .people, false, {
                 store.activeDashboardSheet = .contacts
             }),
-            ("Course Schedule", "Regular & Friday Bell Times", .clock, false, {
-                store.activeDashboardSheet = .schedule
+            ("My Classes", "Weekly Class Schedule", .clock, false, {
+                store.go(.planner, planMode: .times)
             }),
             ("Task Flow Planner", "Assignments & Due Dates", .planner, false, {
                 store.activeDashboardSheet = .planner
@@ -1854,25 +1854,25 @@ struct GavinMapTabView: View {
     private let layers = ["All", "Academic", "Services", "Housing", "Athletics"]
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // Header + Full Screen Button
-            HStack(alignment: .center) {
+        VStack(alignment: .leading, spacing: store.mapMode == .interactive ? 10 : 14) {
+            // Compact Header + Mode Switcher + Full Screen Button
+            HStack(alignment: .center, spacing: 8) {
                 Text("Map")
-                    .font(LociFont.display(36, weight: .heavy))
+                    .font(LociFont.display(store.mapMode == .interactive ? 28 : 36, weight: .heavy))
                     .tracking(-0.7)
                     .foregroundColor(theme.ink)
                 Spacer()
                 Button(action: {
                     store.activeDashboardSheet = .map
                 }) {
-                    HStack(spacing: 6) {
-                        LociIcon(kind: .externalArrow, size: 14, lineWidth: 2.2, color: theme.ink)
+                    HStack(spacing: 5) {
+                        LociIcon(kind: .externalArrow, size: 13, lineWidth: 2.2, color: theme.ink)
                         Text("Full Screen")
-                            .font(LociFont.sans(13, weight: .bold))
+                            .font(LociFont.sans(12.5, weight: .bold))
                             .foregroundColor(theme.ink)
                     }
-                    .padding(.horizontal, 12)
-                    .frame(height: 36)
+                    .padding(.horizontal, 11)
+                    .frame(height: 34)
                     .background(Color.white)
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(theme.line, lineWidth: 1))
@@ -1880,7 +1880,7 @@ struct GavinMapTabView: View {
                 .buttonStyle(LociPressButtonStyle())
             }
             
-            // Map Mode Segmented Control (Live Interactive Map | Campus Diagram)
+            // Map Mode Segmented Control (Live Map | Diagram)
             HStack(spacing: 0) {
                 ForEach(GavinMapViewMode.allCases) { mode in
                     let isSelected = (store.mapMode == mode)
@@ -1890,14 +1890,14 @@ struct GavinMapTabView: View {
                         }
                     }) {
                         Text(mode.label)
-                            .font(LociFont.sans(13.5, weight: isSelected ? .bold : .semibold))
+                            .font(LociFont.sans(13, weight: isSelected ? .bold : .semibold))
                             .foregroundColor(theme.ink)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 42)
+                            .frame(height: 36)
                             .background(isSelected ? Color.white : Color.clear)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .shadow(
-                                color: isSelected ? Color(hex: 0x2B1F52).opacity(0.18) : .clear,
+                                color: isSelected ? Color(hex: 0x2B1F52).opacity(0.16) : .clear,
                                 radius: 2,
                                 x: 0,
                                 y: 1
@@ -1906,13 +1906,14 @@ struct GavinMapTabView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(4)
+            .padding(3)
             .background(theme.tint)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             
             if store.mapMode == .interactive {
-                // Original LociStoa Live Interactive MapKit + Winter Skywalk + Indoor Blueprint View
                 MapView(
+                    initialBuildingId: store.building,
+                    nextClassQuickRoute: store.nextClassLocationTuple,
                     isEmbeddedInTab: true,
                     theme: theme
                 )
@@ -1920,12 +1921,12 @@ struct GavinMapTabView: View {
                 diagramMapContent
             }
         }
-        .padding(.top, 28)
-        .padding(.horizontal, 20)
-        .padding(.bottom, 20)
+        .padding(.top, store.mapMode == .interactive ? 14 : 28)
+        .padding(.horizontal, 16)
+        .padding(.bottom, store.mapMode == .interactive ? 4 : 20)
         .sheet(isPresented: $store.showInteractiveIndoorSheet) {
             let matchedBuilding = MTUCampusData.buildings.first {
-                $0.id == store.building || ($0.id == "library" && store.building == "lib")
+                $0.id == store.building || ($0.id == "library" && store.building == "lib") || ($0.id == "chemsci" && store.building == "chem")
             } ?? MTUCampusData.buildings[0]
             MTUIndoorMapView(
                 building: matchedBuilding,
@@ -2337,7 +2338,7 @@ struct GavinPlannerTabView: View {
                 .tracking(-0.7)
                 .foregroundColor(theme.ink)
             
-            // Segmented Control (Tasks | My classes | Periods)
+            // Segmented Control (Tasks | My classes)
             HStack(spacing: 0) {
                 ForEach(GavinPlanMode.allCases) { mode in
                     let isSelected = (store.planMode == mode)
@@ -2372,8 +2373,6 @@ struct GavinPlannerTabView: View {
                 tasksSection
             case .times:
                 classesSection
-            case .periods:
-                periodsSection
             }
         }
         .padding(.top, 28)
@@ -2525,28 +2524,59 @@ struct GavinPlannerTabView: View {
                             if idx > 0 {
                                 Rectangle().fill(theme.rule).frame(height: 1)
                             }
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(cls.code)
-                                        .font(LociFont.sans(16, weight: .bold))
-                                        .foregroundColor(theme.ink)
-                                    Text(cls.name)
-                                        .font(LociFont.sans(13))
-                                        .foregroundColor(theme.sub)
-                                    Text(cls.when)
-                                        .font(LociFont.sans(13.5, weight: .semibold).monospacedDigit())
-                                        .foregroundColor(theme.ink)
-                                        .padding(.top, 2)
+                            HStack(spacing: 10) {
+                                Button(action: {
+                                    store.openEditClassSheet(cls.item)
+                                }) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 6) {
+                                            Text(cls.code)
+                                                .font(LociFont.sans(16, weight: .bold))
+                                                .foregroundColor(theme.ink)
+                                            Text("Edit")
+                                                .font(LociFont.sans(11, weight: .bold))
+                                                .foregroundColor(theme.accent)
+                                                .padding(.horizontal, 7)
+                                                .padding(.vertical, 2)
+                                                .background(theme.tint)
+                                                .clipShape(Capsule())
+                                        }
+                                        Text(cls.name)
+                                            .font(LociFont.sans(13))
+                                            .foregroundColor(theme.sub)
+                                        Text(cls.when)
+                                            .font(LociFont.sans(13.5, weight: .semibold).monospacedDigit())
+                                            .foregroundColor(theme.ink)
+                                            .padding(.top, 2)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
                                 }
-                                Spacer()
+                                .buttonStyle(.plain)
+                                
+                                if !cls.item.loc.isEmpty {
+                                    Button(action: {
+                                        store.locateClassOnMap(cls.item)
+                                    }) {
+                                        ZStack {
+                                            Circle()
+                                                .fill(theme.accent.opacity(0.14))
+                                                .frame(width: 40, height: 40)
+                                            LociIcon(kind: .mapPin, size: 17, lineWidth: 2.2, color: theme.accent)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Locate \(cls.code) on map")
+                                }
+                                
                                 Button(action: {
                                     store.removeClass(cls.item.id)
                                 }) {
                                     ZStack {
                                         Circle()
                                             .fill(theme.tint)
-                                            .frame(width: 44, height: 44)
-                                        LociIcon(kind: .close, size: 16, lineWidth: 2.4, color: theme.ink)
+                                            .frame(width: 40, height: 40)
+                                        LociIcon(kind: .close, size: 15, lineWidth: 2.4, color: theme.ink)
                                     }
                                 }
                                 .buttonStyle(.plain)
@@ -2600,101 +2630,6 @@ struct GavinPlannerTabView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             .buttonStyle(LociPressButtonStyle())
-        }
-    }
-    
-    // MARK: Periods Mode (Original ScheduleView Regular vs Friday Schedule in Gavin UI)
-    private var periodsSection: some View {
-        let regularTimes = LociStoaStore.regularPeriodTimes
-        let fridayTimes = LociStoaStore.fridayPeriodTimes
-        let isFriday = store.fridayScheduleEnabled
-        
-        return VStack(alignment: .leading, spacing: 14) {
-            // Friday Schedule Toggle Card
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Friday Schedule")
-                        .font(LociFont.sans(15.5, weight: .bold))
-                        .foregroundColor(theme.ink)
-                    Text(isFriday ? "Showing Friday period bell times" : "Showing Mon–Thu regular period bell times")
-                        .font(LociFont.sans(13))
-                        .foregroundColor(theme.sub)
-                }
-                Spacer()
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        store.fridayScheduleEnabled.toggle()
-                    }
-                }) {
-                    ZStack(alignment: isFriday ? .trailing : .leading) {
-                        Capsule()
-                            .fill(isFriday ? theme.accent : theme.check)
-                            .frame(width: 52, height: 32)
-                        Circle()
-                            .fill(Color.white)
-                            .frame(width: 26, height: 26)
-                            .shadow(color: .black.opacity(0.3), radius: 1.5, x: 0, y: 1)
-                            .padding(.horizontal, 3)
-                    }
-                    .frame(width: 56, height: 44)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(16)
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(theme.line, lineWidth: 1)
-            )
-            
-            // 8 Period Rows Card
-            VStack(spacing: 0) {
-                ForEach(0..<8, id: \.self) { index in
-                    VStack(spacing: 0) {
-                        if index > 0 {
-                            Rectangle().fill(theme.rule).frame(height: 1)
-                        }
-                        HStack(spacing: 14) {
-                            Text("\(index + 1)")
-                                .font(LociFont.display(16, weight: .heavy))
-                                .frame(width: 40, height: 40)
-                                .background(theme.tint)
-                                .foregroundColor(theme.ink)
-                                .clipShape(Circle())
-                            
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Period \(index + 1)")
-                                    .font(LociFont.sans(15, weight: .bold))
-                                    .foregroundColor(theme.ink)
-                                Text(isFriday ? "Friday Schedule" : "Regular Schedule")
-                                    .font(LociFont.sans(12.5))
-                                    .foregroundColor(theme.sub)
-                            }
-                            
-                            Spacer()
-                            
-                            Text(isFriday ? fridayTimes[index] : regularTimes[index])
-                                .font(LociFont.sans(14.5, weight: .bold).monospacedDigit())
-                                .foregroundColor(theme.ink)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(theme.tint)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        }
-                        .padding(.vertical, 8)
-                        .frame(minHeight: 62)
-                    }
-                }
-            }
-            .padding(.vertical, 4)
-            .padding(.horizontal, 16)
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(theme.line, lineWidth: 1)
-            )
         }
     }
 }
@@ -2958,14 +2893,14 @@ struct GavinMoreTabView: View {
                     Rectangle().fill(theme.rule).frame(height: 1)
                     
                     Button(action: {
-                        store.activeDashboardSheet = .schedule
+                        store.go(.planner, planMode: .times)
                     }) {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Course Period Schedule")
+                                Text("My Classes")
                                     .font(LociFont.sans(15, weight: .semibold))
                                     .foregroundColor(theme.ink)
-                                Text("Regular & Friday bell schedule")
+                                Text("Add, edit & map your weekly classes")
                                     .font(LociFont.sans(13))
                                     .foregroundColor(theme.sub)
                             }

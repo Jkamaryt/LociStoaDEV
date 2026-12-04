@@ -2,17 +2,17 @@ import SwiftUI
 import MapKit
 
 enum MTUMapVisualStyle: String, CaseIterable, Identifiable {
-    case hybridSatellite = "Satellite + Streets"
-    case flyover3D = "3D Satellite"
-    case streetVector = "Street Map"
+    case streetVector = "Streets"
+    case hybridSatellite = "Satellite"
+    case flyover3D = "3D View"
     
     var id: String { rawValue }
     
     var icon: String {
         switch self {
+        case .streetVector: return "map.fill"
         case .hybridSatellite: return "globe.americas.fill"
         case .flyover3D: return "view.3d"
-        case .streetVector: return "map.fill"
         }
     }
 }
@@ -29,8 +29,10 @@ struct MapView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var directoryVM = DirectoryViewModel()
     
-    // Optional deep-link contact from DirectoryContactsView
+    // Optional deep-link contact from DirectoryContactsView or class/building deep-link
     var focusedContact: Contact? = nil
+    var initialBuildingId: String? = nil
+    var nextClassQuickRoute: (code: String, location: String)? = nil
     var isEmbeddedInTab: Bool = false
     var theme: LociTheme = .purple
     var onClose: (() -> Void)? = nil
@@ -39,10 +41,12 @@ struct MapView: View {
     @State private var selectedCategory: MTULocationCategory = .all
     @State private var selectedBuilding: MTUBuilding
     @State private var winterSkywalkMode: Bool = false
-    @State private var showActiveWalkingRoute: Bool = true
-    @State private var showReferenceLandmarks: Bool = true
-    @State private var mapVisualStyle: MTUMapVisualStyle = .hybridSatellite
+    @State private var showActiveWalkingRoute: Bool = false
+    @State private var showReferenceLandmarks: Bool = false
+    @State private var showBuildingDetails: Bool = false
+    @State private var mapVisualStyle: MTUMapVisualStyle = .streetVector
     @State private var activeZoneId: String = "core"
+    @State private var cameraDistance3D: Double = 620
     
     static let campusZones: [MTUCampusZonePreset] = [
         MTUCampusZonePreset(id: "core", title: "Core Mall", center: CLLocationCoordinate2D(latitude: 47.118739, longitude: -88.547142), latSpan: 0.0034, lonSpan: 0.0046),
@@ -65,11 +69,15 @@ struct MapView: View {
     
     init(
         focusedContact: Contact? = nil,
+        initialBuildingId: String? = nil,
+        nextClassQuickRoute: (code: String, location: String)? = nil,
         isEmbeddedInTab: Bool = false,
         theme: LociTheme = .purple,
         onClose: (() -> Void)? = nil
     ) {
         self.focusedContact = focusedContact
+        self.initialBuildingId = initialBuildingId
+        self.nextClassQuickRoute = nextClassQuickRoute
         self.isEmbeddedInTab = isEmbeddedInTab
         self.theme = theme
         self.onClose = onClose
@@ -87,6 +95,21 @@ struct MapView: View {
             _indoorTargetRoom = State(initialValue: match.room)
             _showingIndoorMap = State(initialValue: true)
             _openedDirectlyToIndoor = State(initialValue: true)
+        } else if let bId = initialBuildingId,
+                  let matchedBld = MTUCampusData.buildings.first(where: {
+                      $0.id == bId || ($0.id == "library" && bId == "lib") || ($0.id == "chemsci" && bId == "chem")
+                  }) {
+            let startRegion = MKCoordinateRegion(
+                center: matchedBld.coordinate,
+                span: MKCoordinateSpan(latitudeDelta: 0.0026, longitudeDelta: 0.0034)
+            )
+            _selectedBuilding = State(initialValue: matchedBld)
+            _region = State(initialValue: startRegion)
+            _cameraPosition = State(initialValue: .region(startRegion))
+            _indoorTargetFloor = State(initialValue: matchedBld.floors.first?.levelCode ?? "1F")
+            _indoorTargetRoom = State(initialValue: matchedBld.floors.first?.rooms.first)
+            _showingIndoorMap = State(initialValue: false)
+            _openedDirectlyToIndoor = State(initialValue: false)
         } else {
             let defaultBuilding = MTUCampusData.buildings[0]
             let startRegion = MKCoordinateRegion(
@@ -96,72 +119,144 @@ struct MapView: View {
             _selectedBuilding = State(initialValue: defaultBuilding)
             _region = State(initialValue: startRegion)
             _cameraPosition = State(initialValue: .region(startRegion))
-            _indoorTargetFloor = State(initialValue: "3F")
-            _indoorTargetRoom = State(initialValue: nil)
+            _indoorTargetFloor = State(initialValue: defaultBuilding.floors.first?.levelCode ?? "1F")
+            _indoorTargetRoom = State(initialValue: defaultBuilding.floors.first?.rooms.first)
             _showingIndoorMap = State(initialValue: false)
             _openedDirectlyToIndoor = State(initialValue: false)
         }
     }
     
-    private var filteredBuildings: [MTUBuilding] {
-        MTUCampusData.buildings.filter { building in
-            let matchesCategory = (selectedCategory == .all) || (building.category == selectedCategory)
-            guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else {
-                return matchesCategory
-            }
-            let query = searchText.trimmingCharacters(in: .whitespaces)
-            let matchesBuildingText =
-                building.name.localizedCaseInsensitiveContains(query) ||
-                building.shortName.localizedCaseInsensitiveContains(query) ||
-                building.primaryHighlight.localizedCaseInsensitiveContains(query) ||
-                building.secondaryHighlight.localizedCaseInsensitiveContains(query) ||
-                building.floors.flatMap(\.rooms).contains {
-                    $0.title.localizedCaseInsensitiveContains(query) ||
-                    $0.roomNumber.localizedCaseInsensitiveContains(query) ||
-                    $0.subtitle.localizedCaseInsensitiveContains(query)
-                }
-            let matchesServerContact = directoryVM.contacts.contains { contact in
-                (contact.name.localizedCaseInsensitiveContains(query) ||
-                 contact.department.localizedCaseInsensitiveContains(query) ||
-                 (contact.office ?? "").localizedCaseInsensitiveContains(query)) &&
-                building.matchingOfficePrefixes.contains { (contact.office ?? "").localizedCaseInsensitiveContains($0) }
-            }
-            return matchesCategory && (matchesBuildingText || matchesServerContact)
-        }
+    private var trimmedSearch: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
     
-    /// Direct office/room search matches across all 12 buildings when the user types in the search bar
-    private var matchingOfficeResults: [(building: MTUBuilding, floorCode: String, room: MTUFloorRoom)] {
-        let query = searchText.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return [] }
-        var results: [(MTUBuilding, String, MTUFloorRoom)] = []
-        for building in MTUCampusData.buildings {
+    private var filteredBuildings: [MTUBuilding] {
+        let categoryFiltered = MTUCampusData.buildings.filter { building in
+            (selectedCategory == .all) || (building.category == selectedCategory)
+        }
+        guard !trimmedSearch.isEmpty else { return categoryFiltered }
+        let query = trimmedSearch
+        
+        var scored: [(building: MTUBuilding, score: Int, order: Int)] = []
+        for (idx, building) in categoryFiltered.enumerated() {
+            let prefixText = building.matchingOfficePrefixes.joined(separator: " ")
+            var bestScore = LociKeywordSearch.score(
+                query: query,
+                primary: "\(building.name) \(building.shortName)",
+                secondary: "#\(building.buildingNumber) \(building.buildingNumber) \(building.primaryHighlight) \(building.secondaryHighlight)",
+                keywords: prefixText
+            )
+            
             for floor in building.floors {
                 for room in floor.rooms {
-                    if room.title.localizedCaseInsensitiveContains(query) ||
-                       room.roomNumber.localizedCaseInsensitiveContains(query) ||
-                       room.subtitle.localizedCaseInsensitiveContains(query) ||
-                       room.roleBadge.localizedCaseInsensitiveContains(query) {
-                        results.append((building, floor.levelCode, room))
+                    let roomExtra = LociKeywordSearch.personExtraKeywords(name: room.title, email: room.email, fac: nil)
+                    if let s = LociKeywordSearch.score(
+                        query: query,
+                        primary: "\(room.title) \(room.roomNumber)",
+                        secondary: "\(building.name) \(building.shortName) \(room.subtitle) \(room.roleBadge) \(room.email) \(floor.levelCode)",
+                        keywords: "\(prefixText) \(roomExtra)"
+                    ) {
+                        bestScore = max(bestScore ?? Int.min, s)
+                    }
+                }
+            }
+            
+            for contact in directoryVM.contacts {
+                let office = contact.office ?? ""
+                guard building.matchingOfficePrefixes.contains(where: { office.localizedCaseInsensitiveContains($0) }) else {
+                    continue
+                }
+                let extraKw = LociKeywordSearch.personExtraKeywords(name: contact.name, email: contact.email, fac: nil)
+                if let s = LociKeywordSearch.score(
+                    query: query,
+                    primary: contact.name,
+                    secondary: "\(contact.role) \(contact.department) \(office) \(contact.email) \(building.name) \(building.shortName)",
+                    keywords: "\(prefixText) \(extraKw)"
+                ) {
+                    bestScore = max(bestScore ?? Int.min, s)
+                }
+            }
+            
+            if let s = bestScore {
+                scored.append((building, s, idx))
+            }
+        }
+        scored.sort { lhs, rhs in
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            return lhs.order < rhs.order
+        }
+        return scored.map(\.building)
+    }
+    
+    /// Direct office/room & contact search matches across all 25 buildings
+    private var matchingOfficeResults: [(id: String, building: MTUBuilding, floorCode: String, room: MTUFloorRoom, label: String)] {
+        let query = trimmedSearch
+        guard !query.isEmpty else { return [] }
+        var scoredResults: [(id: String, building: MTUBuilding, floorCode: String, room: MTUFloorRoom, label: String, score: Int, order: Int)] = []
+        var seenIds = Set<String>()
+        var order = 0
+        
+        for building in MTUCampusData.buildings {
+            let prefixText = building.matchingOfficePrefixes.joined(separator: " ")
+            for floor in building.floors {
+                for room in floor.rooms {
+                    let roomExtra = LociKeywordSearch.personExtraKeywords(name: room.title, email: room.email, fac: nil)
+                    if let s = LociKeywordSearch.score(
+                        query: query,
+                        primary: "\(room.title) \(room.roomNumber)",
+                        secondary: "\(building.name) \(building.shortName) \(room.subtitle) \(room.roleBadge) \(room.email) \(floor.levelCode)",
+                        keywords: "\(prefixText) \(roomExtra)"
+                    ) {
+                        if seenIds.insert(room.id).inserted {
+                            scoredResults.append((room.id, building, floor.levelCode, room, "\(room.title) · \(room.roomNumber)", s, order))
+                            order += 1
+                        }
                     }
                 }
             }
         }
-        return Array(results.prefix(8))
+        
+        // Also match directory contacts directly to their building/room
+        for contact in directoryVM.contacts {
+            let extraKw = LociKeywordSearch.personExtraKeywords(name: contact.name, email: contact.email, fac: nil)
+            if let s = LociKeywordSearch.score(
+                query: query,
+                primary: contact.name,
+                secondary: "\(contact.role) \(contact.department) \(contact.office ?? "") \(contact.email)",
+                keywords: extraKw
+            ) {
+                if let match = MTUCampusData.matchBuilding(for: contact),
+                   let room = match.room {
+                    let key = "contact-\(contact.id)"
+                    if seenIds.insert(key).inserted {
+                        scoredResults.append((key, match.building, match.floorCode ?? "1F", room, "\(contact.name) · \(room.roomNumber)", s, order))
+                        order += 1
+                    }
+                }
+            }
+        }
+        
+        scoredResults.sort { lhs, rhs in
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            return lhs.order < rhs.order
+        }
+        return scoredResults.prefix(8).map { ($0.id, $0.building, $0.floorCode, $0.room, $0.label) }
     }
     
-    /// Contacts whose office is inside the selected building
-    private var contactsInSelectedBuilding: [Contact] {
-        directoryVM.contacts.filter { contact in
-            guard let office = contact.office else { return false }
-            return selectedBuilding.matchingOfficePrefixes.contains {
-                office.localizedCaseInsensitiveContains($0)
+    private var shortCategoryLabel: (MTULocationCategory) -> String {
+        { cat in
+            switch cat {
+            case .all: return "All"
+            case .learningCenters: return "Learning"
+            case .facultyOffices: return "Academic"
+            case .studentSupport: return "Support"
+            case .transitDining: return "Dining & Bus"
             }
         }
     }
     
     private var horizontalPad: CGFloat {
-        isEmbeddedInTab ? 0 : 18
+        isEmbeddedInTab ? 0 : 16
     }
     
     var body: some View {
@@ -210,6 +305,14 @@ struct MapView: View {
                     .transition(.opacity)
             }
         }
+        .onChange(of: initialBuildingId) { _, newId in
+            if let bId = newId,
+               let matched = MTUCampusData.buildings.first(where: {
+                   $0.id == bId || ($0.id == "library" && bId == "lib") || ($0.id == "chemsci" && bId == "chem")
+               }) {
+                focusOnBuilding(matched, enableRoute: false)
+            }
+        }
         .task {
             if directoryVM.contacts.isEmpty {
                 await directoryVM.fetchContacts()
@@ -223,7 +326,7 @@ struct MapView: View {
                 theme.bg.ignoresSafeArea()
                 campusMapStackContent
             }
-            .navigationTitle("Live Interactive Map")
+            .navigationTitle("Campus Map")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -237,14 +340,10 @@ struct MapView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button(action: {
-                        indoorTargetFloor = selectedBuilding.floors.first?.levelCode ?? "1F"
-                        indoorTargetRoom = selectedBuilding.floors.first?.rooms.first
-                        openedDirectlyToIndoor = false
-                        withAnimation(.easeInOut(duration: 0.25)) {
-                            showingIndoorMap = true
-                        }
+                        openIndoorFloorPlan(for: selectedBuilding)
                     }) {
-                        Label("Indoor Map", systemImage: "building.2.fill")
+                        Label("Indoor", systemImage: "building.2.fill")
+                            .font(LociFont.sans(14, weight: .bold))
                             .foregroundColor(theme.accent)
                     }
                 }
@@ -253,14 +352,15 @@ struct MapView: View {
     }
     
     private var campusMapStackContent: some View {
-        VStack(spacing: 12) {
-            // 1. Search Bar for MTU Buildings, Rooms, or Professors (Gavin UI Style)
+        VStack(spacing: 8) {
+            // 1. Compact Search Bar + Instant Direct-to-Office Results (only while typing)
             VStack(spacing: 6) {
-                HStack(spacing: 10) {
-                    LociIcon(kind: .search, size: 20, lineWidth: 2, color: theme.ink)
-                    TextField("Search any office, room #, professor, or building...", text: $searchText)
-                        .font(LociFont.sans(15))
+                HStack(spacing: 9) {
+                    LociIcon(kind: .search, size: 18, lineWidth: 2, color: theme.sub)
+                    TextField("Search building, #, room, or person...", text: $searchText)
+                        .font(LociFont.sans(14.5))
                         .foregroundColor(theme.ink)
+                        .autocorrectionDisabled(true)
                         .onSubmit {
                             if let firstOffice = matchingOfficeResults.first {
                                 openOfficeDirectly(firstOffice.building, floorCode: firstOffice.floorCode, room: firstOffice.room)
@@ -270,219 +370,158 @@ struct MapView: View {
                         }
                     if !searchText.isEmpty {
                         Button(action: { searchText = "" }) {
-                            LociIcon(kind: .close, size: 16, lineWidth: 2.2, color: theme.sub)
+                            LociIcon(kind: .close, size: 15, lineWidth: 2.2, color: theme.sub)
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 14)
-                .frame(height: 50)
+                .padding(.horizontal, 12)
+                .frame(height: 44)
                 .background(Color.white)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(theme.strong, lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(theme.line, lineWidth: 1.2)
                 )
                 
-                // Instant Direct-to-Office Search Results Strip
-                if !matchingOfficeResults.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(matchingOfficeResults, id: \.room.id) { match in
-                                Button(action: {
-                                    openOfficeDirectly(match.building, floorCode: match.floorCode, room: match.room)
-                                }) {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: match.room.kind.icon)
-                                            .font(.caption2)
-                                            .foregroundColor(.white)
-                                            .padding(5)
-                                            .background(match.room.kind.color)
-                                            .clipShape(Circle())
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text("\(match.room.title) • \(match.room.roomNumber)")
+                if !trimmedSearch.isEmpty {
+                    if !matchingOfficeResults.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 7) {
+                                ForEach(matchingOfficeResults, id: \.id) { match in
+                                    Button(action: {
+                                        openOfficeDirectly(match.building, floorCode: match.floorCode, room: match.room)
+                                    }) {
+                                        HStack(spacing: 6) {
+                                            Circle()
+                                                .fill(match.room.kind.color)
+                                                .frame(width: 8, height: 8)
+                                            Text(match.label)
                                                 .font(LociFont.sans(12, weight: .bold))
                                                 .foregroundColor(theme.ink)
-                                            Text("\(match.building.shortName) (\(match.floorCode)) • Tap to route inside")
-                                                .font(LociFont.sans(10.5, weight: .semibold))
+                                            Text("· \(match.building.shortName)")
+                                                .font(LociFont.sans(11.5, weight: .semibold))
                                                 .foregroundColor(theme.accent)
                                         }
-                                        LociIcon(kind: .externalArrow, size: 13, lineWidth: 2.2, color: theme.accent)
+                                        .padding(.horizontal, 11)
+                                        .padding(.vertical, 7)
+                                        .background(Color.white)
+                                        .clipShape(Capsule())
+                                        .overlay(Capsule().stroke(theme.line, lineWidth: 1))
                                     }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 7)
-                                    .background(Color.white)
-                                    .clipShape(Capsule())
-                                    .overlay(
-                                        Capsule()
-                                            .stroke(theme.line, lineWidth: 1)
-                                    )
+                                    .buttonStyle(LociPressButtonStyle())
                                 }
-                                .buttonStyle(LociPressButtonStyle())
                             }
                         }
+                    } else if filteredBuildings.isEmpty {
+                        HStack(spacing: 6) {
+                            Text("No buildings or rooms match \"\(trimmedSearch)\"")
+                                .font(LociFont.sans(12, weight: .semibold))
+                                .foregroundColor(theme.sub)
+                            Spacer()
+                            Button("Clear") { searchText = "" }
+                                .font(LociFont.sans(12, weight: .bold))
+                                .foregroundColor(theme.accent)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                 }
             }
             .padding(.horizontal, horizontalPad)
             
-            // 2. Horizontal Category Filter Pills + Campus Zone Quick-Jump Strip
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(MTULocationCategory.allCases) { category in
-                        let isSelected = (selectedCategory == category)
-                        Button(action: {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                selectedCategory = category
-                                if let first = filteredBuildings.first, !filteredBuildings.contains(selectedBuilding) {
-                                    focusOnBuilding(first)
-                                }
-                            }
-                        }) {
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(category.tintColor)
-                                    .frame(width: 9, height: 9)
-                                Text(category.rawValue)
-                                    .font(LociFont.sans(13.5, weight: .semibold))
-                                    .foregroundColor(isSelected ? .white : theme.ink)
-                            }
-                            .padding(.horizontal, 14)
-                            .frame(height: 36)
-                            .background(isSelected ? theme.ink : Color.white)
-                            .clipShape(Capsule())
-                            .overlay(
-                                Capsule()
-                                    .stroke(isSelected ? theme.ink : theme.strong, lineWidth: 1.5)
-                            )
-                        }
-                        .buttonStyle(LociPressButtonStyle())
-                    }
-                }
-                .padding(.horizontal, horizontalPad)
-            }
-            
-            // 2B. Campus Neighborhood / Zone Quick-Jump Strip
+            // 2. Single Compact Filter & Quick-Action Chip Bar (Categories + Skywalk + Real Next Class)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ForEach(Self.campusZones) { zone in
-                        let isOn = activeZoneId == zone.id
-                        Button(action: {
-                            withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
-                                activeZoneId = zone.id
-                                let newReg = MKCoordinateRegion(
-                                    center: zone.center,
-                                    span: MKCoordinateSpan(latitudeDelta: zone.latSpan, longitudeDelta: zone.lonSpan)
-                                )
-                                region = newReg
-                                if mapVisualStyle == .flyover3D {
-                                    cameraPosition = .camera(
-                                        MapCamera(
-                                            centerCoordinate: zone.center,
-                                            distance: max(450, zone.latSpan * 115000),
-                                            heading: 12,
-                                            pitch: 50
-                                        )
-                                    )
-                                } else {
-                                    cameraPosition = .region(newReg)
-                                }
-                            }
-                        }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "location.north.line.fill")
-                                    .font(.system(size: 9, weight: .bold))
-                                Text(zone.title)
-                                    .font(LociFont.sans(11.5, weight: .bold))
-                            }
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 5)
-                            .background(isOn ? theme.accent : theme.tint)
-                            .foregroundColor(isOn ? .white : theme.ink)
-                            .clipShape(Capsule())
-                            .overlay(Capsule().stroke(isOn ? theme.accent : theme.line, lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, horizontalPad)
-            }
-            
-            // 3. Winter Skywalk & Course Schedule Sync Card (Gavin Card Style)
-            VStack(spacing: 9) {
-                HStack {
-                    HStack(spacing: 10) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(theme.tint)
-                                .frame(width: 38, height: 38)
-                            Image(systemName: winterSkywalkMode ? "snowflake.circle.fill" : "snowflake")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(theme.accent)
-                        }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Winter Skywalk & Indoor Route")
-                                .font(LociFont.sans(14, weight: .bold))
-                                .foregroundColor(theme.ink)
-                            Text(winterSkywalkMode ? "Heated skywalks & tunnels highlighted" : "Toggle for snow-free indoor building connectors")
-                                .font(LociFont.sans(12))
-                                .foregroundColor(theme.sub)
-                        }
-                    }
-                    Spacer()
+                    // Winter Skywalk Toggle Pill
                     Button(action: {
-                        withAnimation(.spring()) {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
                             winterSkywalkMode.toggle()
                         }
                     }) {
-                        ZStack(alignment: winterSkywalkMode ? .trailing : .leading) {
-                            Capsule()
-                                .fill(winterSkywalkMode ? theme.accent : theme.check)
-                                .frame(width: 50, height: 30)
-                            Circle()
-                                .fill(Color.white)
-                                .frame(width: 24, height: 24)
-                                .shadow(color: .black.opacity(0.25), radius: 1.5, x: 0, y: 1)
-                                .padding(.horizontal, 3)
+                        HStack(spacing: 5) {
+                            Image(systemName: "snowflake")
+                                .font(.system(size: 11, weight: .bold))
+                            Text("Skywalks")
+                                .font(LociFont.sans(12.5, weight: .bold))
                         }
+                        .padding(.horizontal, 11)
+                        .frame(height: 32)
+                        .background(winterSkywalkMode ? Color.cyan.opacity(0.92) : Color.white)
+                        .foregroundColor(winterSkywalkMode ? .white : theme.ink)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(winterSkywalkMode ? Color.cyan : theme.line, lineWidth: 1.2))
                     }
                     .buttonStyle(.plain)
-                }
-                
-                Rectangle().fill(theme.rule).frame(height: 1)
-                
-                HStack {
-                    Label("Next Class: 10:13 - 11:07 • Rekhi Hall 214", systemImage: "calendar.badge.clock")
-                        .font(LociFont.sans(12, weight: .bold))
-                        .foregroundColor(theme.ink)
-                    Spacer()
-                    Button("Route to Rm 214") {
-                        if let rekhi = MTUCampusData.buildings.first(where: { $0.id == "rekhi" }),
-                           let floor2 = rekhi.floors.first(where: { $0.levelCode == "2F" }),
-                           let room214 = floor2.rooms.first(where: { $0.roomNumber == "Rm 214" }) {
-                            winterSkywalkMode = true
-                            showActiveWalkingRoute = true
-                            openOfficeDirectly(rekhi, floorCode: "2F", room: room214)
+                    
+                    // Real Next Class Quick-Route Chip (only shown when user has a scheduled class with a mapped location)
+                    if let nextCls = nextClassQuickRoute,
+                       let classMatch = MTUCampusData.matchLocation(nextCls.location) {
+                        Button(action: {
+                            if let room = classMatch.room {
+                                openOfficeDirectly(classMatch.building, floorCode: classMatch.floorCode ?? "1F", room: room)
+                            } else {
+                                focusOnBuilding(classMatch.building)
+                            }
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "clock.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                Text("Next: \(nextCls.code)")
+                                    .font(LociFont.sans(12, weight: .bold))
+                            }
+                            .padding(.horizontal, 11)
+                            .frame(height: 32)
+                            .background(theme.accent)
+                            .foregroundColor(.white)
+                            .clipShape(Capsule())
                         }
+                        .buttonStyle(.plain)
                     }
-                    .font(LociFont.sans(12, weight: .bold))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(theme.tint)
-                    .foregroundColor(theme.ink)
-                    .clipShape(Capsule())
+                    
+                    Divider()
+                        .frame(height: 18)
+                        .padding(.horizontal, 2)
+                    
+                    // Category Filter Pills
+                    ForEach(MTULocationCategory.allCases) { category in
+                        let isSelected = (selectedCategory == category)
+                        Button(action: {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                                selectedCategory = category
+                                let visible = MTUCampusData.buildings.filter {
+                                    category == .all || $0.category == category
+                                }
+                                if let first = visible.first, !visible.contains(selectedBuilding) {
+                                    focusOnBuilding(first, enableRoute: false)
+                                }
+                            }
+                        }) {
+                            HStack(spacing: 5) {
+                                if category != .all {
+                                    Circle()
+                                        .fill(isSelected ? Color.white : category.tintColor)
+                                        .frame(width: 7, height: 7)
+                                }
+                                Text(shortCategoryLabel(category))
+                                    .font(LociFont.sans(12.5, weight: .semibold))
+                                    .foregroundColor(isSelected ? .white : theme.ink)
+                            }
+                            .padding(.horizontal, 11)
+                            .frame(height: 32)
+                            .background(isSelected ? theme.ink : Color.white)
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(isSelected ? theme.ink : theme.line, lineWidth: 1.2))
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
+                .padding(.horizontal, horizontalPad)
             }
-            .padding(12)
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(theme.line, lineWidth: 1)
-            )
-            .padding(.horizontal, horizontalPad)
             
-            // 4. Interactive Campus Map with Differentiated Building Pins, Reference Landmarks & Routes
+            // 3. Hero Interactive Campus Map (Maximized Viewport, Clean Floating Controls)
             ZStack {
                 Map(position: $cameraPosition) {
                     // A. Heated Skywalk Network Polylines
@@ -491,12 +530,12 @@ struct MapView: View {
                             MapPolyline(coordinates: [segment.fromCoord, segment.toCoord])
                                 .stroke(
                                     Color.cyan,
-                                    style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round, dash: [6, 5])
+                                    style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round, dash: [6, 5])
                                 )
                         }
                     }
                     
-                    // B. Active Campus Walking Route Polyline from Central Hub to Selected Building
+                    // B. Active Campus Walking Route Polyline
                     if showActiveWalkingRoute {
                         let routeCoords = MTUCampusData.campusRouteCoordinates(to: selectedBuilding, winterMode: winterSkywalkMode)
                         MapPolyline(coordinates: routeCoords)
@@ -506,28 +545,27 @@ struct MapView: View {
                             )
                     }
                     
-                    // C. Spatial Reference Landmarks & Shuttle Stops
+                    // C. Optional Spatial Reference Landmarks & Shuttle Stops (OFF by default to prevent clutter)
                     if showReferenceLandmarks {
-                        let compactLandmarks = region.span.latitudeDelta > 0.0065
+                        let compactLandmarks = region.span.latitudeDelta > 0.0055
                         ForEach(MTUCampusData.campusLandmarks) { landmark in
                             Annotation(landmark.name, coordinate: landmark.coordinate) {
-                                HStack(spacing: 4) {
+                                HStack(spacing: 3) {
                                     Image(systemName: landmark.icon)
-                                        .font(.system(size: 9, weight: .bold))
+                                        .font(.system(size: 8.5, weight: .bold))
                                         .foregroundColor(.orange)
                                     if !compactLandmarks {
                                         Text(landmark.name)
                                             .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                                            .foregroundColor(Color.black.opacity(0.88))
+                                            .foregroundColor(Color.black.opacity(0.85))
                                             .lineLimit(1)
                                     }
                                 }
                                 .padding(.horizontal, compactLandmarks ? 5 : 7)
-                                .padding(.vertical, 3.5)
-                                .background(Color.white.opacity(0.93))
+                                .padding(.vertical, 3)
+                                .background(Color.white.opacity(0.94))
                                 .clipShape(Capsule())
-                                .overlay(Capsule().stroke(Color.orange.opacity(0.6), lineWidth: 1))
-                                .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+                                .overlay(Capsule().stroke(Color.orange.opacity(0.55), lineWidth: 1))
                             }
                             .annotationTitles(.hidden)
                         }
@@ -552,8 +590,8 @@ struct MapView: View {
                         }
                     }
                     
-                    // D. Differentiated Campus Building Pins with Building # and Category Color
-                    let isWideZoom = region.span.latitudeDelta > 0.0060
+                    // D. Adaptive Building Pins (Compact # badges when zoomed out; full pill when zoomed in or selected)
+                    let showNames = region.span.latitudeDelta < 0.0048 || !trimmedSearch.isEmpty
                     ForEach(filteredBuildings) { building in
                         Annotation(building.shortName, coordinate: building.coordinate) {
                             let isSelected = (selectedBuilding.id == building.id)
@@ -561,20 +599,17 @@ struct MapView: View {
                             Button(action: {
                                 focusOnBuilding(building)
                             }) {
-                                VStack(spacing: 2) {
+                                VStack(spacing: 1) {
                                     HStack(spacing: 4) {
                                         Text("#\(building.buildingNumber)")
-                                            .font(.system(size: 9, weight: .heavy, design: .rounded))
-                                            .padding(.horizontal, 5)
-                                            .padding(.vertical, 2)
-                                            .background(isSelected ? Color.white.opacity(0.25) : catColor.opacity(0.16))
+                                            .font(.system(size: 9.5, weight: .heavy, design: .rounded))
                                             .foregroundColor(isSelected ? .white : catColor)
-                                            .clipShape(Capsule())
                                         
-                                        if !isWideZoom || isSelected {
+                                        if showNames || isSelected {
                                             Text(building.shortName)
-                                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
                                                 .foregroundColor(isSelected ? .white : theme.ink)
+                                                .lineLimit(1)
                                         }
                                         
                                         if building.hasSkywalkAccess && winterSkywalkMode {
@@ -583,22 +618,24 @@ struct MapView: View {
                                                 .foregroundColor(isSelected ? .white : .cyan)
                                         }
                                     }
-                                    .padding(.horizontal, (!isWideZoom || isSelected) ? 8 : 5)
+                                    .padding(.horizontal, (showNames || isSelected) ? 8 : 6)
                                     .padding(.vertical, 4)
-                                    .background(isSelected ? theme.ink : Color.white.opacity(0.96))
+                                    .background(isSelected ? theme.accent : Color.white.opacity(0.96))
                                     .clipShape(Capsule())
                                     .overlay(
                                         Capsule()
-                                            .stroke(isSelected ? Color.white : catColor.opacity(0.65), lineWidth: isSelected ? 1.5 : 1)
+                                            .stroke(isSelected ? Color.white : catColor.opacity(0.7), lineWidth: isSelected ? 1.8 : 1.1)
                                     )
-                                    .shadow(color: .black.opacity(0.22), radius: 4, y: 2)
+                                    .shadow(color: .black.opacity(isSelected ? 0.28 : 0.16), radius: isSelected ? 5 : 2.5, y: 1.5)
                                     
-                                    Image(systemName: "arrowtriangle.down.fill")
-                                        .font(.system(size: 8))
-                                        .foregroundColor(isSelected ? theme.ink : catColor)
-                                        .offset(y: -2)
+                                    if isSelected {
+                                        Image(systemName: "arrowtriangle.down.fill")
+                                            .font(.system(size: 8))
+                                            .foregroundColor(theme.accent)
+                                            .offset(y: -2)
+                                    }
                                 }
-                                .scaleEffect(isSelected ? 1.10 : 1.0)
+                                .scaleEffect(isSelected ? 1.08 : 1.0)
                             }
                             .buttonStyle(.plain)
                         }
@@ -609,17 +646,18 @@ struct MapView: View {
                 .onMapCameraChange { context in
                     region = context.region
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(winterSkywalkMode ? theme.accent : theme.strong, lineWidth: winterSkywalkMode ? 2.5 : 1)
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .stroke(winterSkywalkMode ? Color.cyan : theme.line, lineWidth: winterSkywalkMode ? 2 : 1)
                 )
                 
-                // Top & Bottom Floating Map Controls (Satellite Switcher, Directional Compass, Landmarks & Zoom)
+                // Minimal Floating Map Controls
                 VStack {
                     HStack(spacing: 6) {
+                        // Map Style Cycle Pill
                         Button(action: {
-                            withAnimation(.easeInOut(duration: 0.25)) {
+                            withAnimation(.easeInOut(duration: 0.22)) {
                                 let allCases = MTUMapVisualStyle.allCases
                                 let curIdx = allCases.firstIndex(of: mapVisualStyle) ?? 0
                                 let nextStyle = allCases[(curIdx + 1) % allCases.count]
@@ -629,77 +667,94 @@ struct MapView: View {
                         }) {
                             HStack(spacing: 4) {
                                 Image(systemName: mapVisualStyle.icon)
-                                    .font(.caption2)
+                                    .font(.system(size: 11, weight: .bold))
                                 Text(mapVisualStyle.rawValue)
-                                    .font(LociFont.sans(11, weight: .bold))
+                                    .font(LociFont.sans(11.5, weight: .bold))
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
                             .background(Color.white.opacity(0.95))
-                            .foregroundColor(theme.accent)
+                            .foregroundColor(theme.ink)
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(theme.line, lineWidth: 1))
+                            .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
                         }
                         .buttonStyle(.plain)
                         
+                        // Campus Zones Dropdown Menu (replaces bulky zone strip!)
+                        Menu {
+                            ForEach(Self.campusZones) { zone in
+                                Button(action: { jumpToZone(zone) }) {
+                                    Label(
+                                        zone.title,
+                                        systemImage: activeZoneId == zone.id ? "checkmark.circle.fill" : "location.fill"
+                                    )
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "scope")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text(Self.campusZones.first(where: { $0.id == activeZoneId })?.title ?? "Zones")
+                                    .font(LociFont.sans(11.5, weight: .bold))
+                                    .lineLimit(1)
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 9, weight: .bold))
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.white.opacity(0.95))
+                            .foregroundColor(theme.ink)
+                            .clipShape(Capsule())
+                            .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
+                        }
+                        
+                        Spacer()
+                        
+                        // Optional POIs & Shuttles Toggle
                         Button(action: {
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 showReferenceLandmarks.toggle()
                             }
                         }) {
                             HStack(spacing: 4) {
-                                Image(systemName: showReferenceLandmarks ? "eye.fill" : "eye.slash")
-                                    .font(.caption2)
-                                Text(showReferenceLandmarks ? "16 Landmarks" : "Landmarks Off")
-                                    .font(LociFont.sans(11, weight: .bold))
+                                Image(systemName: showReferenceLandmarks ? "mappin.and.ellipse" : "mappin.slash")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text("POIs")
+                                    .font(LociFont.sans(11.5, weight: .bold))
                             }
-                            .padding(.horizontal, 9)
+                            .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(Color.white.opacity(0.95))
-                            .foregroundColor(theme.ink)
+                            .background(showReferenceLandmarks ? theme.accent : Color.white.opacity(0.95))
+                            .foregroundColor(showReferenceLandmarks ? .white : theme.ink)
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(theme.line, lineWidth: 1))
+                            .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
                         }
                         .buttonStyle(.plain)
-                        
-                        Spacer()
-                        
-                        HStack(spacing: 4) {
-                            Text("N ↑ Portage Lake")
-                                .font(LociFont.sans(10.5, weight: .bold))
-                                .foregroundColor(theme.ink)
-                        }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .background(Color.white.opacity(0.95))
-                        .clipShape(Capsule())
-                        .overlay(Capsule().stroke(theme.line, lineWidth: 1))
-                        .allowsHitTesting(false)
                     }
                     .padding(10)
                     
                     Spacer()
                     
-                    // Bottom-Right Map Zoom & Route Toggle Controls
+                    // Bottom Floating Route Toggle + Zoom/Recenter Stack
                     HStack(alignment: .bottom) {
                         Button(action: {
-                            withAnimation(.easeInOut(duration: 0.25)) {
+                            withAnimation(.easeInOut(duration: 0.22)) {
                                 showActiveWalkingRoute.toggle()
                             }
                         }) {
                             HStack(spacing: 5) {
-                                Circle()
-                                    .fill(showActiveWalkingRoute ? theme.accent : Color.secondary)
-                                    .frame(width: 8, height: 8)
-                                Text(showActiveWalkingRoute ? "Route to #\(selectedBuilding.buildingNumber) Active" : "Show Campus Route")
+                                Image(systemName: "figure.walk")
+                                    .font(.system(size: 11, weight: .bold))
+                                let mins = winterSkywalkMode ? selectedBuilding.walkMinutesIndoor : selectedBuilding.walkMinutesOutdoor
+                                Text(showActiveWalkingRoute ? "Route · \(mins)m" : "Show Route")
                                     .font(LociFont.sans(11.5, weight: .bold))
-                                    .foregroundColor(theme.ink)
                             }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(Color.white.opacity(0.95))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 7)
+                            .background(showActiveWalkingRoute ? theme.accent : Color.white.opacity(0.95))
+                            .foregroundColor(showActiveWalkingRoute ? .white : theme.ink)
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(theme.line, lineWidth: 1))
+                            .shadow(color: .black.opacity(0.14), radius: 3, y: 1)
                         }
                         .buttonStyle(.plain)
                         
@@ -708,127 +763,110 @@ struct MapView: View {
                         VStack(spacing: 0) {
                             Button(action: { zoomMap(factor: 0.65) }) {
                                 Image(systemName: "plus")
-                                    .font(.subheadline.bold())
-                                    .frame(width: 36, height: 36)
+                                    .font(.system(size: 13, weight: .bold))
+                                    .frame(width: 36, height: 34)
                                     .foregroundColor(theme.ink)
                             }
-                            Divider()
-                                .frame(width: 24)
+                            Divider().frame(width: 22)
                             Button(action: { zoomMap(factor: 1.45) }) {
                                 Image(systemName: "minus")
-                                    .font(.subheadline.bold())
-                                    .frame(width: 36, height: 36)
+                                    .font(.system(size: 13, weight: .bold))
+                                    .frame(width: 36, height: 34)
                                     .foregroundColor(theme.ink)
+                            }
+                            Divider().frame(width: 22)
+                            Button(action: { recenterCampus() }) {
+                                Image(systemName: "location.fill")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .frame(width: 36, height: 34)
+                                    .foregroundColor(theme.accent)
                             }
                         }
                         .background(Color.white.opacity(0.95))
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(theme.line, lineWidth: 1)
-                        )
+                        .shadow(color: .black.opacity(0.14), radius: 4, y: 2)
                     }
                     .padding(10)
                 }
             }
-            .frame(minHeight: isEmbeddedInTab ? 330 : 280)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minHeight: 280)
             .padding(.horizontal, horizontalPad)
             
-            // 5. Bottom Building / Spatial Reference / Indoor Floor Plan Card (Gavin Card Style)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text("Bldg #\(selectedBuilding.buildingNumber)")
-                                .font(LociFont.sans(11.5, weight: .bold))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(theme.tint)
-                                .foregroundColor(theme.ink)
-                                .clipShape(Capsule())
-                            Text(selectedBuilding.name)
-                                .font(LociFont.display(18, weight: .bold))
-                                .foregroundColor(theme.ink)
-                                .lineLimit(1)
-                        }
-                        Text(selectedBuilding.relativeCampusDescription)
-                            .font(LociFont.sans(12, weight: .semibold))
-                            .foregroundColor(theme.sub)
+            // 4. Compact, Actionable Selected Building Card
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text("#\(selectedBuilding.buildingNumber)")
+                        .font(LociFont.sans(11.5, weight: .heavy))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(selectedBuilding.category.tintColor.opacity(0.15))
+                        .foregroundColor(selectedBuilding.category.tintColor)
+                        .clipShape(Capsule())
+                    
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(selectedBuilding.name)
+                            .font(LociFont.display(16.5, weight: .bold))
+                            .foregroundColor(theme.ink)
+                            .lineLimit(1)
+                        Text(winterSkywalkMode ? "❄️ \(selectedBuilding.skywalkRouteSummary)" : selectedBuilding.primaryHighlight)
+                            .font(LociFont.sans(12, weight: .medium))
+                            .foregroundColor(winterSkywalkMode ? theme.accent : theme.sub)
                             .lineLimit(1)
                     }
-                    Spacer()
-                    Text("\(selectedBuilding.floors.count) Floors • \(selectedBuilding.floors.flatMap(\.rooms).count) Rooms")
-                        .font(LociFont.sans(11.5, weight: .bold))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(theme.tint)
-                        .foregroundColor(theme.ink)
-                        .clipShape(Capsule())
-                }
-                
-                if winterSkywalkMode {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Label("Winter Indoor/Connector Route", systemImage: "snowflake")
-                                .font(LociFont.sans(12, weight: .bold))
-                                .foregroundColor(theme.accent)
-                            Spacer()
-                            Text("\(selectedBuilding.walkMinutesIndoor) min walk • Avoids snow")
-                                .font(LociFont.sans(12, weight: .bold))
-                                .foregroundColor(theme.accent)
-                        }
-                        Text(selectedBuilding.skywalkRouteSummary)
-                            .font(LociFont.sans(13, weight: .semibold))
-                            .foregroundColor(theme.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(10)
-                    .background(theme.tint)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                } else {
-                    HStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(selectedBuilding.primaryHighlight)
-                                .font(LociFont.sans(13, weight: .bold))
-                                .foregroundColor(theme.ink)
-                            Text(selectedBuilding.secondaryHighlight)
-                                .font(LociFont.sans(12))
-                                .foregroundColor(theme.sub)
-                        }
-                        Spacer()
-                    }
-                    .padding(10)
-                    .background(theme.tint)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-                
-                // 4-Direction Atmospheric Campus Neighbor Strip
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        directionalNeighborChip(dir: "N ↑", label: selectedBuilding.northReference)
-                        directionalNeighborChip(dir: "S ↓", label: selectedBuilding.southReference)
-                        directionalNeighborChip(dir: "W ←", label: selectedBuilding.westReference)
-                        directionalNeighborChip(dir: "E →", label: selectedBuilding.eastReference)
-                    }
-                }
-                
-                // Action Row: Open Indoor Floor Plan & Route + Apple Maps
-                HStack(spacing: 8) {
+                    
+                    Spacer(minLength: 4)
+                    
                     Button(action: {
-                        indoorTargetFloor = selectedBuilding.floors.first?.levelCode ?? "1F"
-                        indoorTargetRoom = selectedBuilding.floors.first?.rooms.first
-                        openedDirectlyToIndoor = false
-                        withAnimation(.easeInOut(duration: 0.25)) {
-                            showingIndoorMap = true
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            showBuildingDetails.toggle()
                         }
+                    }) {
+                        Image(systemName: showBuildingDetails ? "chevron.down.circle.fill" : "info.circle")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(theme.sub)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Building details")
+                }
+                
+                if showBuildingDetails {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(selectedBuilding.secondaryHighlight)
+                            .font(LociFont.sans(12))
+                            .foregroundColor(theme.sub)
+                        Text(selectedBuilding.relativeCampusDescription)
+                            .font(LociFont.sans(11.5, weight: .semibold))
+                            .foregroundColor(theme.ink)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                directionalNeighborChip(dir: "N ↑", label: selectedBuilding.northReference)
+                                directionalNeighborChip(dir: "S ↓", label: selectedBuilding.southReference)
+                                directionalNeighborChip(dir: "W ←", label: selectedBuilding.westReference)
+                                directionalNeighborChip(dir: "E →", label: selectedBuilding.eastReference)
+                            }
+                        }
+                    }
+                    .padding(9)
+                    .background(theme.tint.opacity(0.5))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                
+                // Action Row: Open Indoor Floor Plan + Walking GPS
+                HStack(spacing: 8) {
+                    let roomCount = selectedBuilding.floors.flatMap(\.rooms).count
+                    Button(action: {
+                        openIndoorFloorPlan(for: selectedBuilding)
                     }) {
                         HStack(spacing: 6) {
                             Image(systemName: "building.2.crop.circle.fill")
-                            Text("Explore Indoor Floor Plan (\(selectedBuilding.floors.flatMap(\.rooms).count) Offices)")
+                                .font(.system(size: 14, weight: .bold))
+                            Text("Indoor Floor Plan (\(selectedBuilding.floors.count)F · \(roomCount) Rms)")
                                 .font(LociFont.sans(13, weight: .bold))
+                                .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity)
-                        .frame(height: 46)
+                        .frame(height: 44)
                         .background(theme.accent)
                         .foregroundColor(.white)
                         .clipShape(Capsule())
@@ -840,11 +878,12 @@ struct MapView: View {
                     }) {
                         HStack(spacing: 4) {
                             Image(systemName: "paperplane.fill")
+                                .font(.system(size: 12, weight: .bold))
                             Text("\(winterSkywalkMode ? selectedBuilding.walkMinutesIndoor : selectedBuilding.walkMinutesOutdoor)m GPS")
-                                .font(LociFont.sans(13, weight: .bold))
+                                .font(LociFont.sans(12.5, weight: .bold))
                         }
                         .padding(.horizontal, 14)
-                        .frame(height: 46)
+                        .frame(height: 44)
                         .background(theme.tint)
                         .foregroundColor(theme.ink)
                         .clipShape(Capsule())
@@ -852,42 +891,80 @@ struct MapView: View {
                     .buttonStyle(LociPressButtonStyle())
                 }
             }
-            .padding(16)
+            .padding(13)
             .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .stroke(theme.line, lineWidth: 1)
             )
             .padding(.horizontal, horizontalPad)
-            .padding(.bottom, isEmbeddedInTab ? 0 : 8)
+            .padding(.bottom, isEmbeddedInTab ? 6 : 8)
         }
     }
     
     // MARK: - Map Helpers
     private var currentMapKitStyle: MapStyle {
         switch mapVisualStyle {
-        case .hybridSatellite:
-            return .hybrid(elevation: .realistic)
-        case .flyover3D:
-            return .hybrid(elevation: .realistic)
         case .streetVector:
             return .standard(elevation: .realistic)
+        case .hybridSatellite, .flyover3D:
+            return .hybrid(elevation: .realistic)
         }
     }
     
     private func applyCameraForVisualStyle(_ style: MTUMapVisualStyle) {
         if style == .flyover3D {
+            cameraDistance3D = max(280, min(1600, region.span.latitudeDelta * 135000))
             cameraPosition = .camera(
                 MapCamera(
                     centerCoordinate: region.center,
-                    distance: max(350, min(1400, region.span.latitudeDelta * 145000)),
+                    distance: cameraDistance3D,
                     heading: 12,
-                    pitch: 54
+                    pitch: 52
                 )
             )
         } else {
             cameraPosition = .region(region)
+        }
+    }
+    
+    private func jumpToZone(_ zone: MTUCampusZonePreset) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
+            activeZoneId = zone.id
+            let newReg = MKCoordinateRegion(
+                center: zone.center,
+                span: MKCoordinateSpan(latitudeDelta: zone.latSpan, longitudeDelta: zone.lonSpan)
+            )
+            region = newReg
+            if mapVisualStyle == .flyover3D {
+                cameraDistance3D = max(360, zone.latSpan * 115000)
+                cameraPosition = .camera(
+                    MapCamera(
+                        centerCoordinate: zone.center,
+                        distance: cameraDistance3D,
+                        heading: 12,
+                        pitch: 50
+                    )
+                )
+            } else {
+                cameraPosition = .region(newReg)
+            }
+        }
+    }
+    
+    private func recenterCampus() {
+        if let core = Self.campusZones.first {
+            jumpToZone(core)
+        }
+    }
+    
+    private func openIndoorFloorPlan(for building: MTUBuilding) {
+        indoorTargetFloor = building.floors.first?.levelCode ?? "1F"
+        indoorTargetRoom = building.floors.first?.rooms.first
+        openedDirectlyToIndoor = false
+        withAnimation(.easeInOut(duration: 0.25)) {
+            showingIndoorMap = true
         }
     }
     
@@ -903,7 +980,7 @@ struct MapView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(theme.tint.opacity(0.75))
+        .background(Color.white)
         .clipShape(Capsule())
         .overlay(Capsule().stroke(theme.line, lineWidth: 1))
     }
@@ -926,22 +1003,23 @@ struct MapView: View {
         }
     }
     
-    private func focusOnBuilding(_ building: MTUBuilding) {
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+    private func focusOnBuilding(_ building: MTUBuilding, enableRoute: Bool = true) {
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
             selectedBuilding = building
-            showActiveWalkingRoute = true
+            if enableRoute { showActiveWalkingRoute = true }
             let newRegion = MKCoordinateRegion(
                 center: building.coordinate,
                 span: MKCoordinateSpan(latitudeDelta: 0.0024, longitudeDelta: 0.0032)
             )
             region = newRegion
             if mapVisualStyle == .flyover3D {
+                cameraDistance3D = 400
                 cameraPosition = .camera(
                     MapCamera(
                         centerCoordinate: building.coordinate,
-                        distance: 420,
+                        distance: cameraDistance3D,
                         heading: 12,
-                        pitch: 54
+                        pitch: 52
                     )
                 )
             } else {
@@ -951,15 +1029,27 @@ struct MapView: View {
     }
     
     private func zoomMap(factor: Double) {
-        withAnimation(.easeInOut(duration: 0.25)) {
-            let newLat = max(0.0008, min(0.025, region.span.latitudeDelta * factor))
-            let newLon = max(0.0008, min(0.025, region.span.longitudeDelta * factor))
-            let newRegion = MKCoordinateRegion(
-                center: region.center,
-                span: MKCoordinateSpan(latitudeDelta: newLat, longitudeDelta: newLon)
-            )
-            region = newRegion
-            applyCameraForVisualStyle(mapVisualStyle)
+        withAnimation(.easeInOut(duration: 0.22)) {
+            if mapVisualStyle == .flyover3D {
+                cameraDistance3D = max(180, min(2800, cameraDistance3D * factor))
+                cameraPosition = .camera(
+                    MapCamera(
+                        centerCoordinate: region.center,
+                        distance: cameraDistance3D,
+                        heading: 12,
+                        pitch: 52
+                    )
+                )
+            } else {
+                let newLat = max(0.0008, min(0.025, region.span.latitudeDelta * factor))
+                let newLon = max(0.0008, min(0.025, region.span.longitudeDelta * factor))
+                let newRegion = MKCoordinateRegion(
+                    center: region.center,
+                    span: MKCoordinateSpan(latitudeDelta: newLat, longitudeDelta: newLon)
+                )
+                region = newRegion
+                cameraPosition = .region(newRegion)
+            }
         }
     }
     

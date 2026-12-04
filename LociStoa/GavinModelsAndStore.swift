@@ -61,7 +61,6 @@ enum GavinPeopleSubView: String, CaseIterable, Identifiable {
 enum GavinPlanMode: String, CaseIterable, Identifiable {
     case tasks = "tasks"
     case times = "times"
-    case periods = "periods"
     
     var id: String { rawValue }
     
@@ -69,7 +68,6 @@ enum GavinPlanMode: String, CaseIterable, Identifiable {
         switch self {
         case .tasks: return "Tasks"
         case .times: return "My classes"
-        case .periods: return "Periods"
         }
     }
 }
@@ -98,6 +96,448 @@ enum GavinActiveSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
+// MARK: - Universal Keyword Search Engine (Multi-token, Nicknames, Acronyms & Relevance Ranking)
+enum LociKeywordSearch {
+    struct IndexedItem: Hashable {
+        let primaryNorm: String
+        let allNorm: String
+        let primaryTokens: [String]
+        let allTokens: [String]
+    }
+    
+    private static let synonymGroups: [[String]] = [
+        ["jeff", "jeffrey", "jeffery"],
+        ["bill", "billy", "will", "willy", "william"],
+        ["bob", "bobby", "rob", "robbie", "robert"],
+        ["mike", "mikey", "michael"],
+        ["chris", "kit", "christopher", "christina", "christine"],
+        ["dan", "danny", "daniel"],
+        ["dave", "davy", "david"],
+        ["jim", "jimmy", "jamie", "james"],
+        ["joe", "joey", "joseph"],
+        ["jon", "john", "johnny", "jonathan"],
+        ["matt", "matthew"],
+        ["nick", "nicky", "nicholas"],
+        ["pat", "patty", "patrick", "patricia"],
+        ["rich", "rick", "ricky", "dick", "richard"],
+        ["ron", "ronny", "ronald"],
+        ["sam", "sammy", "samuel", "samantha"],
+        ["steve", "steven", "stephen"],
+        ["tim", "timmy", "timothy"],
+        ["tom", "tommy", "thomas"],
+        ["tony", "anthony"],
+        ["alex", "alexander", "alexandra"],
+        ["ben", "benny", "benjamin"],
+        ["charlie", "chuck", "charles"],
+        ["ed", "eddie", "edward"],
+        ["greg", "gregory"],
+        ["jen", "jenny", "jennifer"],
+        ["josh", "joshua"],
+        ["kate", "katie", "kathy", "katherine", "kathryn", "kathleen"],
+        ["liz", "beth", "lizzy", "elizabeth"],
+        ["andy", "drew", "andrew"],
+        ["ken", "kenny", "kenneth"],
+        ["larry", "lawrence"],
+        ["ted", "teddy", "theodore"],
+        ["bernie", "bernard"],
+        ["jerry", "gerald", "jerome"],
+        ["al", "alan", "allen", "albert"],
+        ["doug", "douglas"],
+        ["phil", "phillip", "philip"],
+        ["ray", "raymond"],
+        ["fred", "frederick"],
+        ["max", "maxwell"],
+        ["zach", "zack", "zachary"],
+        ["nate", "nathan", "nathaniel"],
+        ["gabe", "gabriel"],
+        ["brad", "bradley"],
+        ["bryan", "brian"],
+        ["steph", "stephanie"],
+        ["becky", "rebecca"],
+        ["maggie", "meg", "margaret"],
+        ["sue", "susan", "suzanne"],
+        ["debbie", "deb", "deborah", "debra"],
+        ["cindy", "cynthia"],
+        ["vicky", "victoria"],
+        ["mandy", "amanda"],
+        ["prof", "professor", "faculty", "instructor"],
+        ["dr", "doctor", "professor"],
+        ["bldg", "building", "hall"],
+        ["rm", "room", "office"],
+        ["tutor", "tutoring", "coaching", "learning"],
+        ["dept", "department"],
+        ["club", "org", "organization", "society"],
+        ["dorm", "housing", "residence"],
+        ["math", "mathematics", "ma"],
+        ["chem", "chemistry", "ch"],
+        ["phys", "physics", "ph"],
+        ["bio", "biology", "biological", "bl"],
+        ["psych", "psychology", "psy"],
+        ["econ", "economics", "ec"],
+        ["acct", "accounting", "acc"],
+        ["bus", "business", "cob"],
+        ["eng", "engineering"],
+        ["comp", "computing", "computer"]
+    ]
+    
+    private static let synonymMap: [String: [String]] = {
+        var map: [String: [String]] = [:]
+        for group in synonymGroups {
+            for word in group {
+                var existing = map[word] ?? []
+                for sibling in group where sibling != word && !existing.contains(sibling) {
+                    existing.append(sibling)
+                }
+                map[word] = existing
+            }
+        }
+        return map
+    }()
+    
+    private static let campusAliasRules: [(needle: String, keywords: String)] = [
+        ("management information systems", "mis business analytics cob"),
+        ("computer science", "cs cclc computing"),
+        ("electrical and computer engineering", "ece ee cpe"),
+        ("electrical & computer engineering", "ece ee cpe"),
+        ("mechanical & aerospace engineering", "meem me mae"),
+        ("mechanical engineering", "meem me mae"),
+        ("r. l. smith", "meem rl smith"),
+        ("r l smith", "meem rl smith"),
+        ("chemical engineering", "cheme cm chem"),
+        ("chemsci", "chem sci chemical sciences ch cm"),
+        ("chemical sciences", "chemsci chem ch cm"),
+        ("biomedical engineering", "bme hstem"),
+        ("civil, environmental", "cege cee ce"),
+        ("civil & environmental", "cege cee ce"),
+        ("materials science", "mse mm"),
+        ("minerals & materials", "mm mse"),
+        ("minerals and materials", "mm mse"),
+        ("m&m", "mm minerals materials"),
+        ("academic office building", "aob business"),
+        ("memorial union building", "mub union bookstore dining"),
+        ("administration building", "admin"),
+        ("student development complex", "sdc athletics gym pool arena"),
+        ("wadsworth", "wads dorm housing dining"),
+        ("great lakes research center", "glrc"),
+        ("electrical energy resources center", "eerc"),
+        ("van pelt", "library vpol"),
+        ("rekhi", "rekhi cs computing"),
+        ("h-stem", "hstem bme kip"),
+        ("hstem", "h-stem bme kip"),
+        ("college of business", "cob bus business"),
+        ("college of computing", "coc computing"),
+        ("college of engineering", "coe eng engineering"),
+        ("college of sciences", "csa"),
+        ("college of forest", "cfres forestry noblet"),
+        ("applied computing", "ac cns sat eet computing"),
+        ("engineering fundamentals", "ef eng dillman"),
+        ("humanities", "hu walker"),
+        ("mathematical sciences", "ma math fisher"),
+        ("mathematics", "ma math"),
+        ("physics", "ph fisher"),
+        ("chemistry", "ch chem"),
+        ("biological sciences", "bl bio biology dow"),
+        ("psychology", "psy psych"),
+        ("accounting", "acc business"),
+        ("economics", "ec econ"),
+        ("finance", "fin business"),
+        ("marketing", "mkt business"),
+        ("kinesiology", "kip hstem"),
+        ("visual and performing arts", "vpa art music theatre rozsa walker"),
+        ("visual & performing arts", "vpa art music theatre rozsa walker"),
+        ("social sciences", "ss aob"),
+        ("geological", "ge geo dow"),
+        ("manufacturing", "met"),
+        ("douglass houghton", "dhh dorm housing"),
+        ("mcnair", "dorm housing"),
+        ("registrar", "transcript registration enrollment graduation"),
+        ("financial aid", "finaid tuition scholarship fafsa bill"),
+        ("career services", "resume interview internship coop job"),
+        ("counseling", "mental health therapy wellbeing wellness"),
+        ("public safety", "police security parking emergency"),
+        ("information technology", "it helpdesk wifi huskycard password")
+    ]
+    
+    static func normalize(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .lowercased()
+    }
+    
+    static func derivedCampusKeywords(for normalizedText: String) -> String {
+        guard !normalizedText.isEmpty else { return "" }
+        var extras: [String] = []
+        for rule in campusAliasRules where normalizedText.contains(rule.needle) {
+            extras.append(rule.keywords)
+        }
+        return extras.joined(separator: " ")
+    }
+    
+    static func personExtraKeywords(name: String, email: String, fac: Bool?) -> String {
+        var parts: [String] = []
+        if let fac {
+            parts.append(fac ? "faculty professor prof instructor dr" : "staff")
+        }
+        let localRaw = email.split(separator: "@").first.map(String.init) ?? ""
+        let local = normalize(localRaw).filter { $0.isLetter || $0.isNumber }
+        if !local.isEmpty {
+            parts.append(local)
+        }
+        // Infer middle initial from MTU username pattern (<firstInitial><middleInitial><lastNamePrefix>)
+        let ignoredWords: Set<String> = ["dr", "ltc", "mr", "ms", "mrs", "prof", "ii", "iii", "iv", "jr", "sr", "phd", "md", "llc", "ncc", "pe"]
+        let nameWords = tokenize(name, includeCollapsed: false).filter { !ignoredWords.contains($0) && $0.count > 1 }
+        if nameWords.count >= 2,
+           let first = nameWords.first,
+           let last = nameWords.last,
+           local.count >= 4,
+           let firstInitial = first.first,
+           local.first == firstInitial {
+            let secondIdx = local.index(after: local.startIndex)
+            let midChar = local[secondIdx]
+            let rest = String(local[local.index(after: secondIdx)...])
+            if midChar.isLetter, rest.count >= 2, (last.hasPrefix(rest) || rest.hasPrefix(last)) {
+                parts.append(String(midChar))
+            }
+        }
+        return parts.joined(separator: " ")
+    }
+    
+    static func tokenize(_ text: String, includeCollapsed: Bool) -> [String] {
+        let norm = normalize(text)
+        guard !norm.isEmpty else { return [] }
+        var tokens: [String] = []
+        var seen = Set<String>()
+        
+        func appendUnique(_ tok: String) {
+            guard !tok.isEmpty, seen.insert(tok).inserted else { return }
+            tokens.append(tok)
+        }
+        
+        for rawChunk in norm.split(whereSeparator: \.isWhitespace) {
+            var chunk = String(rawChunk)
+            if chunk.hasSuffix("'s") || chunk.hasSuffix("’s") {
+                chunk = String(chunk.dropLast(2))
+            }
+            let collapsed = chunk.filter { $0.isLetter || $0.isNumber }
+            
+            var current = ""
+            var pieceCount = 0
+            for ch in chunk {
+                if ch.isLetter || ch.isNumber {
+                    current.append(ch)
+                } else if ch == "'" || ch == "’" {
+                    continue
+                } else {
+                    if !current.isEmpty {
+                        appendUnique(current)
+                        pieceCount += 1
+                        current = ""
+                    }
+                }
+            }
+            if !current.isEmpty {
+                appendUnique(current)
+                pieceCount += 1
+            }
+            
+            if includeCollapsed && pieceCount > 1 && !collapsed.isEmpty {
+                appendUnique(collapsed)
+            }
+        }
+        return tokens
+    }
+    
+    static func tokenizeQuery(_ query: String) -> [String] {
+        let norm = normalize(query)
+        guard !norm.isEmpty else { return [] }
+        var tokens: [String] = []
+        var seen = Set<String>()
+        
+        func appendUnique(_ tok: String) {
+            guard !tok.isEmpty, seen.insert(tok).inserted else { return }
+            tokens.append(tok)
+        }
+        
+        for rawChunk in norm.split(whereSeparator: \.isWhitespace) {
+            var chunk = String(rawChunk)
+            if chunk.hasSuffix("'s") || chunk.hasSuffix("’s") {
+                chunk = String(chunk.dropLast(2))
+            }
+            // Collapse compact ampersand acronyms like "m&m" -> "mm"
+            if chunk.contains("&") {
+                let noAmp = chunk.replacingOccurrences(of: "&", with: "")
+                let alphaNum = noAmp.filter { $0.isLetter || $0.isNumber }
+                if !alphaNum.isEmpty {
+                    appendUnique(alphaNum)
+                    continue
+                }
+            }
+            var current = ""
+            for ch in chunk {
+                if ch.isLetter || ch.isNumber {
+                    current.append(ch)
+                } else if ch == "'" || ch == "’" {
+                    continue
+                } else {
+                    if !current.isEmpty {
+                        appendUnique(current)
+                        current = ""
+                    }
+                }
+            }
+            if !current.isEmpty {
+                appendUnique(current)
+            }
+        }
+        return tokens
+    }
+    
+    static func buildIndex(primary: String, secondary: String = "", keywords: String = "") -> IndexedItem {
+        let primaryNorm = normalize(primary)
+        let baseAllNorm = normalize("\(primary) \(secondary) \(keywords)")
+        let campusKw = derivedCampusKeywords(for: baseAllNorm)
+        let allNorm = campusKw.isEmpty ? baseAllNorm : "\(baseAllNorm) \(campusKw)"
+        let primaryTokens = tokenize(primaryNorm, includeCollapsed: true)
+        let allTokens = tokenize(allNorm, includeCollapsed: true)
+        return IndexedItem(
+            primaryNorm: primaryNorm,
+            allNorm: allNorm,
+            primaryTokens: primaryTokens,
+            allTokens: allTokens
+        )
+    }
+    
+    private static func bestTokenScore(_ token: String, in index: IndexedItem, allowSingleLetterSubstring: Bool) -> Int? {
+        var best: Int? = nil
+        
+        func consider(_ val: Int) {
+            if let cur = best {
+                if val > cur { best = val }
+            } else {
+                best = val
+            }
+        }
+        
+        for w in index.primaryTokens {
+            if w == token {
+                consider(120)
+                break
+            } else if w.hasPrefix(token) {
+                consider(token.count == 1 ? 65 : 95)
+            } else if token.count >= 2 && w.contains(token) {
+                consider(55)
+            }
+        }
+        
+        if best == nil || best! < 95 {
+            for w in index.allTokens {
+                if w == token {
+                    consider(70)
+                    break
+                } else if w.hasPrefix(token) {
+                    consider(token.count == 1 ? 35 : 50)
+                } else if (token.count >= 2 || allowSingleLetterSubstring) && w.contains(token) {
+                    consider(token.count == 1 ? 15 : 28)
+                }
+            }
+        }
+        
+        if best == nil || best! < 85, let synonyms = synonymMap[token] {
+            for alt in synonyms {
+                for w in index.primaryTokens {
+                    if w == alt {
+                        consider(90)
+                    } else if alt.count >= 4 && w.hasPrefix(alt) {
+                        consider(75)
+                    }
+                }
+                for w in index.allTokens {
+                    if w == alt {
+                        consider(50)
+                    } else if alt.count >= 4 && w.hasPrefix(alt) {
+                        consider(35)
+                    }
+                }
+            }
+        }
+        
+        return best
+    }
+    
+    private static func splitAlphaDigit(_ token: String) -> (String, String)? {
+        guard token.count >= 4 else { return nil }
+        var idx = token.startIndex
+        while idx < token.endIndex && token[idx].isLetter {
+            idx = token.index(after: idx)
+        }
+        let letters = String(token[..<idx])
+        let rest = String(token[idx...])
+        guard letters.count >= 2, rest.count >= 2, rest.allSatisfy(\.isNumber) else {
+            return nil
+        }
+        return (letters, rest)
+    }
+    
+    static func score(query: String, index: IndexedItem) -> Int? {
+        let qTokens = tokenizeQuery(query)
+        guard !qTokens.isEmpty else { return 0 }
+        let allowSingleSub = qTokens.count >= 3
+        
+        var total = 0
+        for qTok in qTokens {
+            if let s = bestTokenScore(qTok, in: index, allowSingleLetterSubstring: allowSingleSub) {
+                total += s
+            } else if let (alpha, digits) = splitAlphaDigit(qTok),
+                      let s1 = bestTokenScore(alpha, in: index, allowSingleLetterSubstring: false),
+                      let s2 = bestTokenScore(digits, in: index, allowSingleLetterSubstring: false) {
+                total += (s1 + s2) / 2
+            } else {
+                return nil
+            }
+        }
+        
+        let qNorm = normalize(query).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !qNorm.isEmpty {
+            if index.primaryNorm == qNorm {
+                total += 300
+            } else if index.primaryNorm.hasPrefix(qNorm) {
+                total += 150
+            } else if index.primaryNorm.contains(qNorm) {
+                total += 80
+            } else if index.allNorm.contains(qNorm) {
+                total += 30
+            }
+        }
+        return total
+    }
+    
+    static func score(query: String, primary: String, secondary: String = "", keywords: String = "") -> Int? {
+        let qTokens = tokenizeQuery(query)
+        guard !qTokens.isEmpty else { return 0 }
+        return score(query: query, index: buildIndex(primary: primary, secondary: secondary, keywords: keywords))
+    }
+    
+    static func matches(query: String, primary: String, secondary: String = "", keywords: String = "") -> Bool {
+        score(query: query, primary: primary, secondary: secondary, keywords: keywords) != nil
+    }
+    
+    static func filterAndRank<T>(_ items: [T], query: String, index: (T) -> IndexedItem) -> [T] {
+        let qTokens = tokenizeQuery(query)
+        guard !qTokens.isEmpty else { return items }
+        var scored: [(item: T, score: Int, order: Int)] = []
+        scored.reserveCapacity(items.count)
+        for (idx, item) in items.enumerated() {
+            if let s = score(query: query, index: index(item)) {
+                scored.append((item, s, idx))
+            }
+        }
+        scored.sort { lhs, rhs in
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            return lhs.order < rhs.order
+        }
+        return scored.map(\.item)
+    }
+}
+
 // MARK: - Data Models (Matching Main.dc.html + Original LociStoa Models)
 struct GavinPerson: Identifiable, Hashable {
     let id: Int
@@ -111,6 +551,7 @@ struct GavinPerson: Identifiable, Hashable {
     let fac: Bool
     let initials: String
     let hay: String
+    let searchIndex: LociKeywordSearch.IndexedItem
 }
 
 struct GavinDepartment: Identifiable, Hashable {
@@ -118,6 +559,7 @@ struct GavinDepartment: Identifiable, Hashable {
     let name: String
     let n: Int
     let hay: String
+    let searchIndex: LociKeywordSearch.IndexedItem
     
     var countText: String {
         "\(n) \(n == 1 ? "person" : "people")"
@@ -140,7 +582,18 @@ struct GavinOffice: Identifiable, Codable, Hashable {
     
     var hay: String {
         let kw = (keywords ?? []).joined(separator: " ")
-        return "\(name) \(goHereFor) \(kw) \(category)".lowercased()
+        let depts = (departments ?? []).joined(separator: " ")
+        return "\(name) \(goHereFor) \(kw) \(category) \(location ?? "") \(email ?? "") \(note ?? "") \(depts)".lowercased()
+    }
+    
+    var searchIndex: LociKeywordSearch.IndexedItem {
+        let kw = (keywords ?? []).joined(separator: " ")
+        let depts = (departments ?? []).joined(separator: " ")
+        return LociKeywordSearch.buildIndex(
+            primary: name,
+            secondary: "\(goHereFor) \(category) \(location ?? "") \(email ?? "") \(note ?? "") \(depts)",
+            keywords: kw
+        )
     }
 }
 
@@ -154,12 +607,17 @@ struct GavinOrg: Identifiable, Hashable {
     let email: String
     let site: String
     let hay: String
+    let searchIndex: LociKeywordSearch.IndexedItem
 }
 
 struct GavinSubject: Identifiable, Hashable {
     var id: String { code }
     let code: String
     let name: String
+    
+    var searchIndex: LociKeywordSearch.IndexedItem {
+        LociKeywordSearch.buildIndex(primary: "\(code) \(name)")
+    }
 }
 
 struct GavinClassItem: Identifiable, Codable, Hashable {
@@ -226,6 +684,10 @@ struct GavinLingoItem: Identifiable {
     let meaning: String
     let buildingId: String
     var details: String = ""
+    
+    var searchIndex: LociKeywordSearch.IndexedItem {
+        LociKeywordSearch.buildIndex(primary: "\(term) \(meaning)", secondary: details, keywords: buildingId)
+    }
 }
 
 struct GavinToolShortcut: Identifiable {
@@ -235,6 +697,10 @@ struct GavinToolShortcut: Identifiable {
     let icon: LociIconKind
     let kw: String
     let action: () -> Void
+    
+    var searchIndex: LociKeywordSearch.IndexedItem {
+        LociKeywordSearch.buildIndex(primary: label, secondary: sub, keywords: kw)
+    }
 }
 
 // MARK: - Persisted State Container (locistoa-proto-v3)
@@ -267,7 +733,16 @@ struct GavinLearningCenter: Identifiable, Codable, Hashable {
     
     var hay: String {
         let codes = subjectCodes.joined(separator: " ")
-        return "\(name) \(category) \(subjectsCovered) \(building) \(room) \(codes)".lowercased()
+        return "\(name) \(category) \(subjectsCovered) \(building) \(room) \(codes) \(contact) \(howToGetHelp) \(notes) \(email)".lowercased()
+    }
+    
+    var searchIndex: LociKeywordSearch.IndexedItem {
+        let codes = subjectCodes.joined(separator: " ")
+        return LociKeywordSearch.buildIndex(
+            primary: name,
+            secondary: "\(category) \(subjectsCovered) \(building) \(room) \(contact) \(howToGetHelp) \(notes) \(email)",
+            keywords: "\(codes) \(mapBuildingId) tutoring tutor learning center help"
+        )
     }
 }
 
@@ -384,7 +859,8 @@ final class LociStoaStore: ObservableObject {
     @Published var addDueDate: Date = Date()
     @Published var addHasDueDate: Bool = true
     
-    // Add Class Form State
+    // Add / Edit Class Form State
+    @Published var editingClassId: Int? = nil
     @Published var cSubj: String? = nil
     @Published var cSubjQuery: String = ""
     @Published var cNum: String = ""
@@ -524,7 +1000,8 @@ final class LociStoaStore: ObservableObject {
                 let rawEmail = p[4].stringValue
                 let email = rawEmail.contains("@") ? rawEmail : "\(rawEmail)@mtu.edu"
                 let office = rawOffice.isEmpty ? (officeByEmail[email.lowercased()] ?? "Not listed") : rawOffice
-                let phone = phoneByEmail[email.lowercased()] ?? "906-487-1885"
+                let rawPhone = p.count >= 8 ? p[7].stringValue.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+                let phone = !rawPhone.isEmpty ? rawPhone : (phoneByEmail[email.lowercased()] ?? "906-487-1885")
                 let level = p[5].intValue
                 let fac = p[6].intValue != 0
                 
@@ -533,7 +1010,13 @@ final class LociStoaStore: ObservableObject {
                 let firstChar = parts.first?.first.map(String.init) ?? "?"
                 let lastChar = parts.count > 1 ? (parts.last?.first.map(String.init) ?? "") : ""
                 let initials = (firstChar + lastChar).uppercased()
-                let hay = "\(name) \(role) \(dept) \(office)".lowercased()
+                let hay = "\(name) \(role) \(dept) \(office) \(email) \(phone)".lowercased()
+                let extraKw = LociKeywordSearch.personExtraKeywords(name: name, email: email, fac: fac)
+                let pSearchIndex = LociKeywordSearch.buildIndex(
+                    primary: name,
+                    secondary: "\(role) \(dept) \(office) \(email) \(phone)",
+                    keywords: extraKw
+                )
                 
                 parsedPeople.append(
                     GavinPerson(
@@ -547,7 +1030,8 @@ final class LociStoaStore: ObservableObject {
                         level: level,
                         fac: fac,
                         initials: initials,
-                        hay: hay
+                        hay: hay,
+                        searchIndex: pSearchIndex
                     )
                 )
             }
@@ -558,7 +1042,14 @@ final class LociStoaStore: ObservableObject {
                 counts[person.dept, default: 0] += 1
             }
             self.depts = counts.keys.sorted().map { deptName in
-                GavinDepartment(name: deptName, n: counts[deptName] ?? 0, hay: deptName.lowercased())
+                let metaText = (raw.DM[deptName] ?? []).joined(separator: " ")
+                let dSearchIndex = LociKeywordSearch.buildIndex(primary: deptName, secondary: metaText)
+                return GavinDepartment(
+                    name: deptName,
+                    n: counts[deptName] ?? 0,
+                    hay: "\(deptName) \(metaText)".lowercased(),
+                    searchIndex: dSearchIndex
+                )
             }
             
             self.offices = raw.F
@@ -573,6 +1064,11 @@ final class LociStoaStore: ObservableObject {
                 let email = o[4]
                 let site = o[5]
                 catSet.insert(cat)
+                let oSearchIndex = LociKeywordSearch.buildIndex(
+                    primary: "\(name) \(short)",
+                    secondary: "\(cat) \(desc) \(email)",
+                    keywords: "student org club organization"
+                )
                 parsedOrgs.append(
                     GavinOrg(
                         i: idx,
@@ -582,7 +1078,8 @@ final class LociStoaStore: ObservableObject {
                         desc: desc,
                         email: email,
                         site: site,
-                        hay: "\(name) \(short) \(cat)".lowercased()
+                        hay: "\(name) \(short) \(cat) \(desc) \(email)".lowercased(),
+                        searchIndex: oSearchIndex
                     )
                 )
             }
@@ -882,10 +1379,11 @@ final class LociStoaStore: ObservableObject {
     }
     
     func openAddClassSheet() {
+        editingClassId = nil
         cSubj = nil
         cSubjQuery = ""
         cNum = ""
-        cDays = [:]
+        cDays = ["M": true, "W": true, "F": true]
         cStart = "10:00"
         cEnd = "10:50"
         cLoc = ""
@@ -895,18 +1393,168 @@ final class LociStoaStore: ObservableObject {
         }
     }
     
+    func openEditClassSheet(_ item: GavinClassItem) {
+        editingClassId = item.id
+        cSubj = item.subj
+        if let matched = subjects.first(where: { $0.code.caseInsensitiveCompare(item.subj) == .orderedSame }) {
+            cSubjQuery = "\(matched.code) · \(matched.name)"
+        } else {
+            cSubjQuery = item.subj
+        }
+        cNum = item.num
+        var daysMap: [String: Bool] = [:]
+        for d in Self.daysInfo {
+            daysMap[d.code] = item.days.contains(d.code)
+        }
+        cDays = daysMap
+        cStart = item.start
+        cEnd = item.end
+        cLoc = item.loc
+        cErr = ""
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+            sheet = .classSheet
+        }
+    }
+    
+    /// Selects a subject from the autocomplete or popular quick-pick chips
+    func selectSubject(_ subject: GavinSubject) {
+        cSubj = subject.code
+        cSubjQuery = "\(subject.code) · \(subject.name)"
+        cErr = ""
+    }
+    
+    /// Handles text edits or iOS autofill on the subject input without wiping valid autofilled subjects
+    func updateSubjectQuery(_ newVal: String) {
+        cSubjQuery = newVal
+        cErr = ""
+        
+        let trimmed = newVal.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            cSubj = nil
+            return
+        }
+        
+        // 1. Keep or extract code if autofilled formatted string "CODE · Name"
+        if let dotRange = trimmed.range(of: "·") {
+            let prefix = String(trimmed[..<dotRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            if prefix.range(of: "^[A-Z]{2,6}$", options: .regularExpression) != nil {
+                cSubj = prefix
+                return
+            }
+        }
+        
+        // 2. If user typed "MIS 4000" or "CS1121", split code & course number smoothly
+        if let regex = try? NSRegularExpression(pattern: "^([A-Za-z]{2,6})\\s*([0-9]{3,4}[A-Za-z]?)$"),
+           let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
+           let r1 = Range(match.range(at: 1), in: trimmed),
+           let r2 = Range(match.range(at: 2), in: trimmed) {
+            let code = String(trimmed[r1]).uppercased()
+            let numPart = String(trimmed[r2])
+            cSubj = code
+            if cNum.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                cNum = numPart
+            }
+            return
+        }
+        
+        // 3. Exact code or exact full-name match against MTU subjects list
+        if let exact = subjects.first(where: {
+            $0.code.caseInsensitiveCompare(trimmed) == .orderedSame ||
+            $0.name.caseInsensitiveCompare(trimmed) == .orderedSame
+        }) {
+            cSubj = exact.code
+            return
+        }
+        
+        cSubj = nil
+    }
+    
+    /// Resolves the subject code from explicit selection, autofilled "CODE · Name", exact name, or typed 2–6 letter code
+    func resolvedSubjectCode() -> String {
+        if let explicit = cSubj?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), !explicit.isEmpty {
+            return explicit
+        }
+        let raw = cSubjQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return "" }
+        
+        if let dotRange = raw.range(of: "·") {
+            let prefix = String(raw[..<dotRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            if prefix.range(of: "^[A-Z]{2,6}$", options: .regularExpression) != nil {
+                return prefix
+            }
+        }
+        
+        let upper = raw.uppercased()
+        if upper.range(of: "^[A-Z]{2,6}$", options: .regularExpression) != nil {
+            return upper
+        }
+        
+        // Extract leading code from inputs like "MIS 4000" or "MIS - Management"
+        let firstToken = upper.components(separatedBy: CharacterSet.alphanumerics.inverted).first ?? ""
+        if firstToken.range(of: "^[A-Z]{2,6}$", options: .regularExpression) != nil,
+           subjects.contains(where: { $0.code.uppercased() == firstToken }) {
+            return firstToken
+        }
+        
+        if let exactName = subjects.first(where: { $0.name.caseInsensitiveCompare(raw) == .orderedSame }) {
+            return exactName.code
+        }
+        
+        // Unique keyword match if user typed enough to disambiguate
+        let partial = LociKeywordSearch.filterAndRank(subjects, query: raw, index: \.searchIndex)
+        if partial.count == 1 {
+            return partial[0].code
+        }
+        
+        return ""
+    }
+    
+    /// Adjusts end time by a given duration in minutes from start time
+    func applyClassDuration(minutes: Int) {
+        let startMins = Self.mins(cStart)
+        let endMins = min(23 * 60 + 55, startMins + minutes)
+        let eh = endMins / 60
+        let em = endMins % 60
+        cEnd = String(format: "%02d:%02d", eh, em)
+        cErr = ""
+    }
+    
+    func locateClassOnMap(_ cls: GavinClassItem) {
+        guard !cls.loc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        if let match = MTUCampusData.matchLocation(cls.loc) {
+            let syntheticContact = Contact(
+                id: "class-\(cls.id)",
+                name: "\(cls.subj) \(cls.num)",
+                role: "\(Self.fmt(cls.start)) – \(Self.fmt(cls.end))",
+                department: subjName(for: cls.subj),
+                email: "",
+                phone: "",
+                office: cls.loc
+            )
+            locateContactOnInteractiveMap(syntheticContact)
+            building = match.building.id
+            floor = match.floorCode ?? "1F"
+        } else {
+            mapMode = .interactive
+            go(.map)
+        }
+    }
+    
     func saveClass() {
-        let typed = cSubjQuery.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        let isCodeRegex = typed.range(of: "^[A-Z]{2,5}$", options: .regularExpression) != nil
-        let subj = cSubj ?? (isCodeRegex ? typed : "")
-        let num = cNum.trimmingCharacters(in: .whitespacesAndNewlines)
+        let subj = resolvedSubjectCode()
+        var num = cNum.trimmingCharacters(in: .whitespacesAndNewlines)
+        // If user typed "MIS 4000" in subject field and left number blank, pull the digits
+        if num.isEmpty {
+            let digits = cSubjQuery.components(separatedBy: CharacterSet.decimalDigits.inverted).first(where: { $0.count >= 3 })
+            if let digits { num = digits }
+        }
         let days = Self.daysInfo.map(\.code).filter { cDays[$0] == true }.joined()
         
         var err = ""
         if subj.isEmpty {
-            err = "Pick a subject from the list, or type its code."
+            err = "Enter a subject code (like MIS or CS) or pick one from the list."
         } else if num.isEmpty {
-            err = "Enter the course number."
+            err = "Enter the course number (like 4000)."
         } else if days.isEmpty {
             err = "Choose at least one day."
         } else if cStart.isEmpty || cEnd.isEmpty || Self.mins(cEnd) <= Self.mins(cStart) {
@@ -918,16 +1566,30 @@ final class LociStoaStore: ObservableObject {
             return
         }
         
-        let newClass = GavinClassItem(
-            id: Int(Date().timeIntervalSince1970 * 1000),
-            subj: subj,
-            num: num,
-            days: days,
-            start: cStart,
-            end: cEnd,
-            loc: cLoc.trimmingCharacters(in: .whitespacesAndNewlines)
-        )
-        classes.append(newClass)
+        let trimmedLoc = cLoc.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let editId = editingClassId, let idx = classes.firstIndex(where: { $0.id == editId }) {
+            classes[idx] = GavinClassItem(
+                id: editId,
+                subj: subj,
+                num: num,
+                days: days,
+                start: cStart,
+                end: cEnd,
+                loc: trimmedLoc
+            )
+        } else {
+            let newClass = GavinClassItem(
+                id: Int(Date().timeIntervalSince1970 * 1000),
+                subj: subj,
+                num: num,
+                days: days,
+                start: cStart,
+                end: cEnd,
+                loc: trimmedLoc
+            )
+            classes.append(newClass)
+        }
+        editingClassId = nil
         withAnimation(.easeOut(duration: 0.22)) {
             sheet = nil
         }
@@ -999,6 +1661,14 @@ final class LociStoaStore: ObservableObject {
         df.locale = Locale(identifier: "en_US")
         df.dateFormat = "EEEE, MMMM d"
         return df.string(from: Date())
+    }
+    
+    var nextClassLocationTuple: (code: String, location: String)? {
+        guard let next = nextClassInfo else { return nil }
+        if let cls = sortedClasses.first(where: { $0.code == next.code && !$0.item.loc.isEmpty }) {
+            return (cls.code, cls.item.loc)
+        }
+        return nil
     }
     
     var nextClassInfo: (code: String, line: String, label: String)? {
@@ -1095,24 +1765,67 @@ final class LociStoaStore: ObservableObject {
     }
     
     var subjectAutocompleteMatches: [GavinSubject] {
-        guard cSubj == nil else { return [] }
-        let sq = cSubjQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let sq = cSubjQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sq.isEmpty else { return [] }
+        // Hide suggestions once the full "CODE · Name" format is selected
+        if let selectedCode = cSubj,
+           let matched = subjects.first(where: { $0.code.caseInsensitiveCompare(selectedCode) == .orderedSame }),
+           cSubjQuery.caseInsensitiveCompare("\(matched.code) · \(matched.name)") == .orderedSame {
+            return []
+        }
         return Array(
-            subjects.filter {
-                $0.code.lowercased().hasPrefix(sq) || $0.name.lowercased().contains(sq)
-            }.prefix(6)
+            LociKeywordSearch.filterAndRank(subjects, query: sq, index: \.searchIndex).prefix(6)
         )
+    }
+    
+    var popularSubjects: [GavinSubject] {
+        let codes = ["MIS", "CS", "MA", "PH", "MEEM", "EE", "HU", "CH", "ACC", "BUS"]
+        return codes.compactMap { code in
+            subjects.first(where: { $0.code.caseInsensitiveCompare(code) == .orderedSame })
+        }
+    }
+    
+    var locationAutocompleteMatches: [String] {
+        let lq = cLoc.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard lq.count >= 2 else { return [] }
+        let lqLower = lq.lowercased()
+        var scored: [(suggestion: String, score: Int, order: Int)] = []
+        var seen = Set<String>()
+        var order = 0
+        for b in MTUCampusData.buildings {
+            let bPrefixes = b.matchingOfficePrefixes.joined(separator: " ")
+            for floor in b.floors {
+                for room in floor.rooms {
+                    let cleanRoom = room.roomNumber.replacingOccurrences(of: "Rm ", with: "")
+                    let suggestion = "\(b.shortName) \(cleanRoom)"
+                    if suggestion.lowercased() == lqLower { continue }
+                    if let s = LociKeywordSearch.score(
+                        query: lq,
+                        primary: "\(b.shortName) \(cleanRoom)",
+                        secondary: "\(b.name) \(room.roomNumber) \(room.title) \(room.subtitle) #\(b.buildingNumber)",
+                        keywords: bPrefixes
+                    ) {
+                        if seen.insert(suggestion).inserted {
+                            scored.append((suggestion, s, order))
+                            order += 1
+                        }
+                    }
+                }
+            }
+        }
+        scored.sort { lhs, rhs in
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            return lhs.order < rhs.order
+        }
+        return Array(scored.prefix(6).map(\.suggestion))
     }
     
     // Directory Filtering
     var filteredDirectoryPeople: [GavinPerson] {
-        let dq = dirQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return people.filter { c in
-            let matchesRole = (filter == "All") || ((filter == "Faculty") == c.fac)
-            let matchesQuery = dq.isEmpty || c.hay.contains(dq)
-            return matchesRole && matchesQuery
+        let roleFiltered = people.filter { c in
+            (filter == "All") || ((filter == "Faculty") == c.fac)
         }
+        return LociKeywordSearch.filterAndRank(roleFiltered, query: dirQuery, index: \.searchIndex)
     }
     
     var visibleDirectoryPeople: [GavinPerson] {
@@ -1138,8 +1851,7 @@ final class LociStoaStore: ObservableObject {
     
     // Departments Filtering
     var filteredDepartments: [GavinDepartment] {
-        let dpq = deptQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return depts.filter { dpq.isEmpty || $0.hay.contains(dpq) }
+        LociKeywordSearch.filterAndRank(depts, query: deptQuery, index: \.searchIndex)
     }
     
     var visibleDepartments: [GavinDepartment] {
@@ -1177,8 +1889,7 @@ final class LociStoaStore: ObservableObject {
     
     // Help Offices Filtering
     var filteredHelpOffices: [(office: GavinOffice, showHead: Bool)] {
-        let hq = helpQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let matches = offices.filter { hq.isEmpty || $0.hay.contains(hq) }
+        let matches = LociKeywordSearch.filterAndRank(offices, query: helpQuery, index: \.searchIndex)
         return matches.enumerated().map { idx, off in
             let first = (idx == 0) || (matches[idx - 1].category != off.category)
             return (off, first)
@@ -1192,8 +1903,7 @@ final class LociStoaStore: ObservableObject {
     
     // Learning Centers Filtering
     var filteredLearningCenters: [(center: GavinLearningCenter, showHead: Bool)] {
-        let cq = centerQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let matches = learningCenters.filter { cq.isEmpty || $0.hay.contains(cq) }
+        let matches = LociKeywordSearch.filterAndRank(learningCenters, query: centerQuery, index: \.searchIndex)
         return matches.enumerated().map { idx, c in
             let first = (idx == 0) || (matches[idx - 1].category != c.category)
             return (c, first)
@@ -1220,12 +1930,10 @@ final class LociStoaStore: ObservableObject {
     
     // Student Orgs Filtering
     var filteredOrgs: [GavinOrg] {
-        let oq = orgQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return orgs.filter { o in
-            let matchesCat = (orgCat == "All") || (o.cat == orgCat)
-            let matchesQuery = oq.isEmpty || o.hay.contains(oq)
-            return matchesCat && matchesQuery
+        let catFiltered = orgs.filter { o in
+            (orgCat == "All") || (o.cat == orgCat)
         }
+        return LociKeywordSearch.filterAndRank(catFiltered, query: orgQuery, index: \.searchIndex)
     }
     
     var visibleOrgs: [GavinOrg] {
@@ -1269,8 +1977,8 @@ final class LociStoaStore: ObservableObject {
             GavinToolShortcut(label: "Task Flow Planner", sub: "Assignments, descriptions & due dates", icon: .planner, kw: "planner tasks homework assignment exam taskflow") { [weak self] in
                 self?.go(.planner, planMode: .tasks)
             },
-            GavinToolShortcut(label: "Course Schedule", sub: "My classes & 8-period Friday schedule", icon: .clock, kw: "classes course schedule class times friday period") { [weak self] in
-                self?.go(.planner, planMode: .periods)
+            GavinToolShortcut(label: "My Classes", sub: "View & manage your weekly class schedule", icon: .clock, kw: "classes course schedule class times") { [weak self] in
+                self?.go(.planner, planMode: .times)
             },
             GavinToolShortcut(label: "Career Fair", sub: "Search attending companies & booths", icon: .briefcase, kw: "career fair companies booths ford stryker dow caterpillar gm oshkosh") { [weak self] in
                 self?.sheet = nil
@@ -1306,39 +2014,33 @@ final class LociStoaStore: ObservableObject {
     }
     
     var searchLingoHits: [GavinLingoItem] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return [] }
-        return Self.campusLingo.filter { "\($0.term) \($0.meaning) \($0.details)".lowercased().contains(q) }
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        return LociKeywordSearch.filterAndRank(Self.campusLingo, query: query, index: \.searchIndex)
     }
     
     var searchOfficeHits: [GavinOffice] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return [] }
-        return Array(offices.filter { $0.hay.contains(q) }.prefix(4))
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        return Array(LociKeywordSearch.filterAndRank(offices, query: query, index: \.searchIndex).prefix(4))
     }
     
     var searchCenterHits: [GavinLearningCenter] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return [] }
-        return Array(learningCenters.filter { $0.hay.contains(q) }.prefix(4))
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        return Array(LociKeywordSearch.filterAndRank(learningCenters, query: query, index: \.searchIndex).prefix(4))
     }
     
     var searchPeopleHits: [GavinPerson] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return [] }
-        return Array(people.filter { $0.hay.contains(q) }.prefix(5))
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        return Array(LociKeywordSearch.filterAndRank(people, query: query, index: \.searchIndex).prefix(5))
     }
     
     var searchOrgHits: [GavinOrg] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return [] }
-        return Array(orgs.filter { $0.hay.contains(q) }.prefix(4))
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        return Array(LociKeywordSearch.filterAndRank(orgs, query: query, index: \.searchIndex).prefix(4))
     }
     
     var searchToolHits: [GavinToolShortcut] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return [] }
-        return toolShortcuts.filter { "\($0.label) \($0.kw)".lowercased().contains(q) }
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        return LociKeywordSearch.filterAndRank(toolShortcuts, query: query, index: \.searchIndex)
     }
     
     var searchNoHits: Bool {
